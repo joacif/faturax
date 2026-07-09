@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import html2canvas from 'html2canvas';
 import {
   CreditCard as CardIcon,
   Users,
@@ -14,7 +15,8 @@ import {
   CheckCircle2,
   Smartphone,
   ArrowLeft,
-  Edit
+  Edit,
+  Share2
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured, CreditCard, Friend, Purchase, Installment, InstallmentFriend } from './lib/supabase';
 
@@ -1124,6 +1126,64 @@ export default function App() {
       } catch (err: any) {
         triggerNotification('Erro ao alterar parcela: ' + err.message, 'error');
       }
+    }
+  };
+
+  // Função para gerar e compartilhar a imagem estilizada do cartão de dívidas de um amigo
+  const handleShareCardImage = async (elementId: string, friendName: string) => {
+    const element = document.getElementById(elementId);
+    if (!element) {
+      triggerNotification('Elemento de fatura não encontrado.', 'error');
+      return;
+    }
+
+    try {
+      const canvas = await html2canvas(element, {
+        backgroundColor: '#0a0a0a',
+        scale: 2,
+        useCORS: true,
+        logging: false
+      });
+
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          triggerNotification('Não foi possível gerar a imagem da fatura.', 'error');
+          return;
+        }
+
+        const fileName = `FaturaX-${friendName}.png`;
+        const file = new File([blob], fileName, { type: 'image/png' });
+
+        if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Sua Fatura no FaturaX',
+              text: `Fala ${friendName}, segue o resumo da sua parte na fatura!`
+            });
+          } catch (shareError: any) {
+            if (shareError.name !== 'AbortError') {
+              console.error('Erro ao compartilhar fatura:', shareError);
+              // Fallback para download caso ocorra algum outro erro no compartilhamento
+              const link = document.createElement('a');
+              link.download = fileName;
+              link.href = canvas.toDataURL('image/png');
+              link.click();
+              triggerNotification('Imagem baixada! Encaminhe para o seu amigo.');
+            }
+          }
+        } else {
+          // Fallback para download (desktop ou sem suporte Web Share de arquivos)
+          const link = document.createElement('a');
+          link.download = fileName;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          triggerNotification('Imagem baixada! Encaminhe para o seu amigo.');
+        }
+      }, 'image/png');
+    } catch (error: any) {
+      console.error('Erro ao capturar imagem da fatura:', error);
+      triggerNotification('Erro ao processar imagem para compartilhamento.', 'error');
     }
   };
 
@@ -2542,13 +2602,23 @@ export default function App() {
                               </span>
                               
                               {friendCardGroups.map(group => (
-                                <div key={group.cardId} className="bg-zinc-950/60 border border-border/80 rounded-xl p-3.5 space-y-2.5">
+                                <div key={group.cardId} id={`card-capture-${person.id}-${group.cardId}`} className="bg-zinc-950/60 border border-border/80 rounded-xl p-3.5 space-y-2.5">
                                   <div className="flex items-center justify-between border-b border-border/40 pb-2">
                                     <div className="flex items-center gap-2">
                                       <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-r ${group.cardColor}`}></span>
                                       <span className="text-xs font-bold text-white">
                                         {group.cardName}
                                       </span>
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleShareCardImage(`card-capture-${person.id}-${group.cardId}`, person.name);
+                                        }}
+                                        className="text-zinc-400 hover:text-indigo-400 transition-all flex-shrink-0 cursor-pointer p-0.5 rounded hover:bg-zinc-800/60"
+                                        title="Compartilhar fatura"
+                                      >
+                                        <Share2 className="w-3.5 h-3.5" />
+                                      </button>
                                       <span className={`text-[9px] font-semibold px-2 py-0.5 rounded-full border ${
                                         group.label === 'Fatura Atual'
                                           ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
