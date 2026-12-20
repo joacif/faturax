@@ -1,84 +1,57 @@
-# FaturaX 💳
+# FaturaX
 
-O **FaturaX** é um gerenciador financeiro moderno de cartões de crédito e rateio de compras desenvolvido com React, TypeScript, TailwindCSS e Supabase (com suporte a banco local off-line). Ele foi desenhado especialmente para quem divide contas recorrentes de cartão com amigos, colegas de quarto ou familiares de forma justa e dinâmica.
+Aplicação em React e TypeScript para conferir faturas de cartão e controlar rateios por pessoa. O modo convidado guarda dados neste navegador. O modo com conta depende de Supabase Auth e PostgreSQL.
 
----
+## Executar e testar
 
-## 🚀 Funcionalidades Principais
+Use Node.js 24 e npm. Sem variáveis de ambiente, o app oferece o modo de demonstração.
 
-### 1. Fatura Aberta Dinâmica (Baseada no Fechamento)
-- A visualização do faturamento dos seus cartões e despesas de pessoas foca estritamente no ciclo em aberto (`pending`).
-- O sistema calcula automaticamente o ciclo ativo com base no dia de fechamento (`closing_day`) de cada cartão e na parcela pendente mais antiga encontrada no banco de dados.
-- Uma compra feita no dia do fechamento (ou após) é lançada na fatura do mês seguinte automaticamente.
-
-### 2. Quitação de Fatura com Avanço Automático
-- O botão **"Marcar Fatura como Paga"** nos detalhes do cartão permite dar baixa de forma síncrona em todas as parcelas pendentes daquele ciclo (e nos rateios dos amigos associados).
-- Assim que o ciclo atual é quitado, o aplicativo calcula reativamente a próxima fatura pendente e avança a exibição do cartão de forma automática.
-
-### 3. Divisão de Compras Inteligente e Independente
-- O valor da compra e de suas parcelas é dividido estritamente entre as pessoas marcadas na listagem do formulário (incluindo a opção de se incluir na divisão ou não).
-- Se apenas 1 pessoa for marcada, a parcela vai 100% para ela.
-- Se nenhuma for marcada, o sistema presume que a compra é 100% do dono do cartão.
-- O sistema calcula e distribui de forma cirúrgica as frações de centavos resultantes de dízimas de divisões ímpares.
-
-### 4. Perfil Virtual "Você" & Detalhes de Amigos
-- **Painel de Pessoas colapsável**: exibe a lista de amigos e o perfil virtual **Você** (`owner_profile`) fixado no topo.
-- **Detalhamento Multi-Cartão**: exibe individualmente os rateios de cada pessoa agrupados por cartão de crédito e associados à fatura ativa de cada um.
-- **Rótulos Dinâmicos**: indica de forma visual se os gastos referem-se à `"Fatura Atual"` (ciclo vigente) ou à `"Próxima Fatura"`.
-- **Fração de Parcelas**: exibe de forma clara e visível o progresso de parcelas em frações (ex: `3/10`).
-
----
-
-## 🛠️ Tecnologias Utilizadas
-
-- **Framework**: [React](https://reactjs.org/) + [Vite](https://vitejs.dev/)
-- **Linguagem**: [TypeScript](https://www.typescriptlang.org/)
-- **Estilização**: [TailwindCSS](https://tailwindcss.com/)
-- **Banco de Dados**: [Supabase](https://supabase.com/) (Banco na nuvem com autenticação e PostgreSQL)
-- **Modo Guest**: [LocalStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage) (Modo off-line de demonstração instantânea)
-- **Ícones**: [Lucide React](https://lucide.dev/)
-
----
-
-## ⚙️ Instalação e Configuração
-
-### Pré-requisitos
-Certifique-se de ter o [Node.js](https://nodejs.org/) instalado em sua máquina.
-
-### Passos para rodar localmente
-
-1. Clone o repositório do projeto:
-   ```bash
-   git clone https://github.com/joacif/faturax.git
-   cd faturax
-   ```
-
-2. Instale as dependências:
-   ```bash
-   npm install
-   ```
-
-3. Configure as variáveis de ambiente (Opcional - para habilitar nuvem com Supabase):
-   Crie um arquivo `.env.local` na raiz do projeto e insira as credenciais do seu projeto Supabase:
-   ```env
-   VITE_SUPABASE_URL=sua-url-do-supabase
-   VITE_SUPABASE_ANON_KEY=sua-chave-anonima-do-supabase
-   ```
-   *Nota: Caso as chaves não sejam fornecidas ou configuradas, o sistema funcionará no **Modo Convidado (Off-line)** salvando seus cartões e compras localmente no navegador.*
-
-4. Inicie o servidor de desenvolvimento:
-   ```bash
-   npm run dev
-   ```
-
-5. Abra o navegador no endereço indicado (normalmente `http://localhost:5173`).
-
----
-
-## 🏗️ Build de Produção
-
-Para gerar o bundle otimizado de produção, execute:
-```bash
-npm run build
+```sh
+npm ci
+npm run dev
 ```
-O build compilará o código TypeScript e gerará os arquivos estáticos prontos para deploy na pasta `/dist`.
+
+Em outro terminal, execute a verificação com as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY vazias para gerar o build de demonstração. O teste de nuvem monta outro build com domínio fictício. As requisições do navegador são interceptadas.
+
+```sh
+npm run build
+npm test
+npx playwright install chromium
+npm run test:e2e
+npm audit
+```
+
+O Playwright usa Chromium local quando disponível. A variável CHROMIUM permite indicar o executável. A rotina em .github/workflows/quality.yml verifica o build e os testes a cada push e pull request.
+
+- tests/finance.test.mjs cobre calendário, valores personalizados, percentuais e conservação de centavos.
+- tests/database.test.mjs reconstrói o banco em memória, simula papéis, identidade e nível de autenticação, testa integridade, isolamento, repetição de operação, estorno e rollback.
+- tests/app.mjs cobre o modo local com relógio controlado, telas em diferentes larguras, recebimentos, calendário, CSV e regras automatizadas de acessibilidade.
+- tests/cloud.mjs exercita falhas de leitura e escrita, encerramento de sessão e preservação do rascunho com a API simulada.
+
+## Regras de uso
+
+A compra feita no dia do fechamento passa para o ciclo seguinte. O vencimento usa o primeiro dia configurado depois do fechamento e respeita o último dia de cada mês. Verifique exceções do emissor. As datas de compras são civis. A baixa de compras antigas exige confirmação manual.
+
+O valor digitado para uma assinatura é mensal. A agenda contém 60 ocorrências. O encerramento preserva o mês atual, pagamentos e registros de recebimentos. O servidor usa o calendário de São Paulo para o encerramento. O simulador mostra 12 competências e considera as mensalidades de cada mês. O limite é uma estimativa, sem integração bancária.
+
+O rateio considera apenas pessoas selecionadas. Sem seleção, o titular assume tudo. A soma em reais precisa coincidir com o total, ou os percentuais devem somar 100%. Centavos residuais são distribuídos de forma determinística.
+
+Pagar ao emissor mantém os reembolsos em aberto. Em Relatórios, use Parcial e informe o total acumulado já recebido da pessoa naquela cota. Para reverter, informe zero. O histórico de alterações começa na migração. A área Pessoas exibe pendências acumuladas até o mês corrente. Use Relatórios para detalhes futuros.
+
+Em Nova compra, abra Importar CSV. Use UTF-8 com cabeçalho data;descricao;valor e uma linha por compra, por exemplo 2026-06-01;Mercado;35,90. A importação faz prévia e preenchimento de uma linha por vez. Confira as possíveis duplicatas. Selecione o cartão e confirme. Exportar gera um arquivo JSON com dados financeiros legíveis. Guarde-o em local seguro. O calendário baixa um arquivo ICS com até 12 próximas datas, sem valores ou nomes.
+
+## Banco e implantação
+
+**Esta versão requer uma migração coordenada com a publicação do cliente.** O cliente anterior escreve diretamente nas tabelas. A nova versão depende de public.fx_write e da tabela receipts. Evite deixar os dois clientes gravando durante a transição.
+
+1. Confirme a organização correta e o projeto vinculado ao repositório. Compare a estrutura real com schema.sql, incluindo as políticas, privilégios e gatilhos. Faça backup e ensaie a restauração em uma cópia isolada. Exporte separadamente dados locais de cada aparelho.
+2. Em uma base Supabase vazia, use schema.sql uma única vez como base e aplique o SQL versionado em supabase/migrations. Em bases existentes concilie a estrutura antes de aplicar a migração. Não reaplique o esquema inicial. Mantenha fx_private fora dos esquemas expostos pela Data API.
+3. Antes do corte, confira vínculos, duplicatas, parcelas negativas, nomes vazios e valores incorretos. As restrições NOT VALID impedem novos dados inválidos e exigem validação posterior do legado. Registros pagos antigos são mantidos como recebidos pelo valor integral, sem fabricar eventos. Confira esses registros com os comprovantes. Revise manualmente as mensalidades antigas divididas por 60. O script não recalcula valores históricos.
+4. Configure as variáveis públicas a partir de .env.example, usando a chave publicável ou anon. Nunca use chaves administrativas no cliente. Confira a origem de conexão em vercel.json caso o ambiente mude. Configure o endereço de retorno da recuperação de senha no Supabase e habilite TOTP antes de oferecer a opção em Relatórios. Teste recuperação, cadastro, login, segundo fator e logout em homologação.
+5. Interrompa escritas, aplique a migração em transação e publique o cliente correspondente. Valide totais por competência, pessoa e cartão com a cópia anterior. Para reversão depois de um commit, preserve as novas operações para reconciliação, restaure a cópia verificada e volte ao cliente compatível antes de reabrir as escritas.
+
+O convidado usa fx_ledger_v2 após a primeira alteração. As cinco coleções legadas são lidas quando não há novo registro e permanecem armazenadas. Entrar em uma conta mantém os dados locais separados. Para remover os dados do aparelho, exporte antes de limpar o armazenamento deste site. Um navegador compartilhado permite acesso ao modo convidado.
+
+### Validações pendentes no ambiente real
+
+Ainda é necessário ensaiar a migração sobre uma cópia do banco efetivo, conferir as configurações do Supabase e do domínio de publicação e validar o compartilhamento e a acessibilidade no Safari e em iPhone físico. O controle de sessão nos testes usa respostas sintéticas. As verificações automatizadas de acessibilidade cobrem os estados visitados no Chromium.

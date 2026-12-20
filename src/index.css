@@ -65,3 +65,99 @@
 .animate-slide-up {
   animation: slideUp 0.3s ease-out forwards;
 }
+
+/* Mantém a navegação e o tema da versão móvel. */
+body {
+  padding-top: env(safe-area-inset-top);
+  overflow-wrap: anywhere;
+}
+nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+:focus-visible {
+  outline: 2px solid #a5b4fc !important;
+  outline-offset: 2px;
+}
+.text-accent {
+  color: #a5b4fc;
+}
+button,
+input,
+select,
+summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+input:not([type='checkbox']),
+select {
+  font-size: 16px !important;
+  min-width: 0;
+  max-width: 100%;
+}
+input[type='checkbox'] {
+  min-height: auto;
+}
+fieldset {
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .responsive {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+  }
+  .responsive > * {
+    margin-top: 0 !important;
+    min-width: 0;
+  }
+  .responsive > :first-child,
+  .responsive > :last-child:nth-child(even) {
+    grid-column: 1/-1;
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 24px;
+    grid-column: 1/-1;
+  }
+  .card-grid > * {
+    margin-top: 0 !important;
+  }
+  .responsive > form {
+    grid-column: 1/-1;
+  }
+  .purchase-grid > form {
+    grid-column: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.bg-accent {
+  background-color: #5145ce;
+}
+@media (max-width: 480px) {
+  header {
+    padding-inline: 12px !important;
+  }
+  main {
+    padding-inline: 14px !important;
+  }
+  main form input,
+  main form select {
+    max-width: 100%;
+  }
+  [id^='card-capture-'] .flex {
+    flex-wrap: wrap;
+  }
+  [id^='card-capture-'] .flex.items-center {
+    gap: 6px;
+  }
+  nav button {
+    padding-inline: 6px !important;
+  }
+}

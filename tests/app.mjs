@@ -1,0 +1,98 @@
+import { chromium } from 'playwright'
+import { createRequire } from 'node:module'
+import { existsSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+})
+try {
+  const p = await browser.newPage({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })
+  p.setDefaultTimeout(4000)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('12,30') : d.accept()))
+  await p.route('**/*', (r) => {
+    const u = new URL(r.request().url())
+    if (u.origin !== 'https://app.invalid') return r.abort()
+    return r.fulfill({ path: 'dist' + (u.pathname === '/' ? '/index.html' : u.pathname) })
+  })
+  await p.clock.install({ time: new Date('2026-06-02T01:30:00Z') })
+  await p.goto('https://app.invalid/')
+  const click = (t) => p.getByText(t, { exact: true }).first().click()
+  const tab = (t) => p.locator('nav').getByText(t).click()
+  const read = () => p.evaluate(() => JSON.parse(localStorage.fx_ledger_v2))
+  const audit = async () => {
+    if (!(await p.evaluate(() => !!window.axe)))
+      await p.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+    await p.waitForTimeout(350)
+
+    const rules = await p.evaluate(async () =>
+      (
+        await window.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
+        })
+      ).violations.map((x) => [x.id, x.nodes[0].target]),
+    )
+    errors.push(...rules)
+  }
+  await click('Entrar em Modo Offline (Demonstração)')
+  await p.locator('fieldset:enabled').waitFor()
+  for (const width of [320, 390, 768, 1440]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  await audit()
+  await p.setViewportSize({ width: 390, height: 844 })
+  await tab('Cartões')
+  await click('Novo Cartão')
+  await audit()
+  await click('Cancelar')
+  await click('XP Infinite')
+  await click('Marcar Fatura como Paga')
+  assert.equal((await read()).installment_friends.at(-1).status, 'pending')
+  assert.equal(await p.getByText('Marcar Fatura como Paga').count(), 0)
+  await tab('Relatórios')
+  await click('Parcial')
+  assert.equal((await read()).receipts.length, 1)
+  await audit()
+  await tab('Amigos')
+  await click('Carlos')
+  await audit()
+  await p.getByTitle('Lançar Nova Compra').click()
+  const f = p.locator('main form')
+  assert.equal(await f.locator('[type=date]').inputValue(), '2026-06-01')
+  await f.locator('[type=text]').fill('Streaming')
+  await f.locator('[type=number]').fill('60')
+  await f.locator('#purchaseIsRecurrent').check()
+  await f.getByText('Carlos', { exact: true }).click()
+  await f.getByText('Mariana', { exact: true }).click()
+  await audit()
+  await f.locator('[type=submit]').click()
+  await p.getByText('Painel Financeiro').waitFor()
+  const data = await read()
+  assert.equal(data.installments.at(-1).amount, 60)
+  assert.equal(data.installment_friends.at(-1).amount, 30)
+  await p.reload()
+  await click('Entrar em Modo Offline (Demonstração)')
+  await tab('Relatórios')
+  assert.ok((await p.locator('main').innerText()).includes('Streaming'))
+  await p.getByTitle('Lançar Nova Compra').click()
+  await click('Importar CSV')
+  await p
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'amostra.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('data;descricao;valor\n2026-06-01;Café;20,90'),
+    })
+  await p.getByText(/2026-06-01 · Café/).click()
+  assert.equal(await f.locator('[type=number]').inputValue(), '20.9')
+  await tab('Início')
+  const calendar = p.waitForEvent('download')
+  await p.getByText(/Exportar até/).click()
+  assert.equal((await calendar).suggestedFilename(), 'FaturaX.ics')
+  assert.deepEqual(errors, [])
+  console.log('Fluxos do navegador concluídos')
+} finally {
+  await browser.close()
+}
