@@ -78,7 +78,7 @@ try {
   assert.equal(await p.evaluate(() => localStorage.fx_cards_guest), '[]')
   fail = false
   await p.getByText('Tentar novamente').click()
-  await p.getByText('Painel Financeiro').waitFor()
+  await p.getByText('Sua primeira fatura').waitFor()
   await p.getByTitle('Lançar Nova Compra').click()
   const form = p.locator('main form')
   await form.locator('[type=text]').fill('Café')

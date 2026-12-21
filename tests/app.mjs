@@ -130,6 +130,35 @@ try {
   const calendar = p.waitForEvent('download')
   await p.getByText(/Exportar até/).click()
   assert.equal((await calendar).suggestedFilename(), 'FaturaX.ics')
+  await p.evaluate(() =>
+    localStorage.setItem(
+      'fx_ledger_v2',
+      JSON.stringify({
+        cards: [],
+        friends: [],
+        purchases: [],
+        installments: [],
+        installment_friends: [],
+        receipts: [],
+      }),
+    ),
+  )
+  await p.reload()
+  await click('Entrar em Modo Offline (Demonstração)')
+  await click('Adicionar cartão')
+  await p.locator('#NomedoCartoexNubankVisa').fill('Carbono')
+  await p.locator('#LimiteTotalR').fill('4000')
+  await click('Salvar Cartão')
+  await p.getByRole('button', { name: /Adicionar uma pessoa/ }).click()
+  await p.locator('#NomeCompletoouApelido').fill('Luiza')
+  await click('Cadastrar Amigo')
+  await p.getByRole('button', { name: /Conferir minha fatura/ }).click()
+  assert(await f.getByLabel('Continuar lançando nesta fatura').isChecked())
+  await f.locator('.fxpeople').getByText('Luiza').click()
+  await f.locator('#fxAmount').fill('39.90')
+  await f.locator('[type=submit]').click()
+  await p.waitForFunction(() => JSON.parse(localStorage.fx_ledger_v2).purchases.length === 1)
+  assert.equal((await read()).installment_friends[0].amount, 39.9)
   assert.deepEqual(errors, [])
   console.log('Fluxos do navegador concluídos')
 } finally {

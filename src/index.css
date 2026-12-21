@@ -522,3 +522,67 @@ button.bg-accent,
     font-size: 13px !important;
   }
 }
+.first-invoice {
+  display: grid;
+  gap: 28px;
+  margin: 6vh auto;
+  max-width: 930px;
+}
+.first-invoice h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  margin: 10px 0;
+}
+.first-invoice small {
+  display: block;
+  color: #e6c892;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+.first-invoice p,
+.first-invoice button small {
+  color: #bcbcbf;
+  font-size: 14px;
+  letter-spacing: normal;
+  line-height: 1.6;
+}
+.first-invoice button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 15px;
+  padding: 18px 0;
+  border-bottom: 1px solid #363637;
+  width: 100%;
+  font-weight: 550;
+}
+.first-invoice button span {
+  flex: 1;
+}
+.first-invoice button svg,
+.first-invoice button:last-child {
+  color: #e6c892;
+}
+.first-invoice button small {
+  font-weight: 400;
+  font-size: 12px;
+}
+.fx-shell main form:not(.carbon-entry) {
+  background: #171718;
+  border-radius: 20px;
+}
+.fx-shell main form:not(.carbon-entry) label {
+  font-size: 13px;
+}
+.fx-shell main form:not(.carbon-entry) :is(input, select) {
+  border-radius: 12px;
+  background: #232325;
+}
+@media (min-width: 768px) {
+  .first-invoice {
+    grid-template-columns: 1fr 1fr;
+    gap: 9%;
+    align-items: center;
+  }
+}

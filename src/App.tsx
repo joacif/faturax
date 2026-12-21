@@ -1,3 +1,4 @@
+import { FirstInvoice } from './FirstInvoice'
 import { PersonSummary } from './PersonSummary'
 import { Forecast } from './Forecast'
 import { SecondFactor } from './SecondFactor'
@@ -135,7 +136,7 @@ export default function App() {
   const [cardLimit, setCardLimit] = useState('')
   const [cardDueDay, setCardDueDay] = useState('10')
   const [cardClosingDay, setCardClosingDay] = useState('3')
-  const [cardColor, setCardColor] = useState('from-indigo-600 to-purple-600')
+  const [cardColor, setCardColor] = useState('from-neutral-700 to-neutral-950')
   const [editingCardId, setEditingCardId] = useState<string | null>(null)
   const [expandedFriendId, setExpandedFriendId] = useState<string | null>(null)
 
@@ -156,6 +157,7 @@ export default function App() {
 
   // Cores de cartões pré-definidas para o design premium
   const CARD_COLORS = [
+    { label: 'Carbono', value: 'from-neutral-700 to-neutral-950' },
     { label: 'Indigo Violeta', value: 'from-indigo-600 to-purple-600' },
     { label: 'Esmeralda Teal', value: 'from-emerald-600 to-teal-700' },
     { label: 'Rose Gold', value: 'from-rose-500 via-pink-600 to-purple-600' },
@@ -374,7 +376,7 @@ export default function App() {
     setCardLimit('')
     setCardDueDay('10')
     setCardClosingDay('3')
-    setCardColor('from-indigo-600 to-purple-600')
+    setCardColor('from-neutral-700 to-neutral-950')
     setEditingCardId(null)
     setShowAddCardForm(false)
   }
@@ -383,6 +385,10 @@ export default function App() {
     e.preventDefault()
     if (!cardName || !cardLimit) return
 
+    const finishCard = () => {
+      clearCardForm()
+      if (!cards.length && !purchases.length) setActiveTab('home')
+    }
     const newCardData = {
       name: cardName.trim(),
       limit: parseFloat(cardLimit),
@@ -401,7 +407,7 @@ export default function App() {
         },
         '',
         {},
-        clearCardForm,
+        finishCard,
       )
     }
     setBusy(true)
@@ -414,7 +420,7 @@ export default function App() {
         .single()
       if (error) throw error
       await loadAllData()
-      clearCardForm()
+      finishCard()
     } catch {
       triggerNotification('Falha ao salvar cartão.', 'error')
     } finally {
@@ -487,6 +493,7 @@ export default function App() {
     const name = friendName.trim()
     if (!name) return
     const done = () => {
+      if (!purchases.length) setActiveTab('home')
       setFriendName('')
       setShowAddFriendForm(false)
     }
@@ -1211,7 +1218,7 @@ export default function App() {
           <div className="absolute -bottom-40 -left-40 w-80 height-80 bg-accent opacity-10 rounded-full blur-3xl"></div>
 
           <div className="flex flex-col items-center mb-8 relative z-10">
-            <div className="w-16 h-16 bg-gradient-to-tr from-accent to-amber-200 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4">
+            <div className="w-16 h-16 bg-gradient-to-tr from-accent to-amber-200 rounded-2xl flex items-center justify-center shadow-lg shadow-black/30 mb-4">
               <CardIcon className="w-9 h-9 text-white stroke-[2]" />
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight text-white font-sans">
@@ -1472,7 +1479,27 @@ export default function App() {
 
         <main className="flex-1 p-6" aria-busy={busy || loadingData}>
           <fieldset disabled={busy || loadingData} className="min-w-0">
-            {(activeTab === 'home' || activeTab === 'reports') && (
+            {activeTab === 'home' && !loadingData && !purchases.length && (
+              <FirstInvoice
+                card={!!cards.length}
+                people={friends.length}
+                onCard={() => {
+                  setShowAddCardForm(true)
+                  setActiveTab('cards')
+                }}
+                onPerson={() => {
+                  setShowAddFriendForm(true)
+                  setActiveTab('friends')
+                }}
+                onPurchase={(multiple) => {
+                  setStartMode(multiple ? 'batch' : 'single')
+                  setBatch(multiple)
+                  setTrackPast(false)
+                  setActiveTab('purchases')
+                }}
+              />
+            )}
+            {((activeTab === 'home' && purchases.length > 0) || activeTab === 'reports') && (
               <div className="flex flex-wrap gap-3 mb-4">
                 <select
                   aria-label="Cartão"
@@ -1513,7 +1540,7 @@ export default function App() {
             )}
 
             {/* ================= ABA: INÍCIO (DASHBOARD) ================= */}
-            {activeTab === 'home' && (
+            {activeTab === 'home' && purchases.length > 0 && (
               <div className="space-y-6 animate-slide-up responsive">
                 <div className="fxdash" key={period + selectedReportCardId}>
                   <section>
@@ -1580,19 +1607,6 @@ export default function App() {
                         </button>
                       )
                     )}
-                    {cards.length > 0 && !purchases.length && (
-                      <button
-                        className="text-accent mt-5"
-                        onClick={() => {
-                          setStartMode('batch')
-                          setBatch(true)
-                          setInvoice(selectedYear + '-' + String(selectedMonth).padStart(2, '0'))
-                          setActiveTab('purchases')
-                        }}
-                      >
-                        Cadastrar minha primeira fatura →
-                      </button>
-                    )}
                   </section>
                   <section>
                     <h3>Reembolsos</h3>
@@ -1655,7 +1669,7 @@ export default function App() {
                       </div>
                       <div className="w-full bg-zinc-900 rounded-full h-2 overflow-hidden mb-3">
                         <div
-                          className="bg-gradient-to-r from-accent to-purple-500 h-full transition-all duration-500"
+                          className="bg-gradient-to-r from-accent to-amber-200 h-full transition-all duration-500"
                           style={{ width: `${limitStats.percentage}%` }}
                         ></div>
                       </div>
@@ -1938,7 +1952,7 @@ export default function App() {
                                     </div>
                                     <div className="w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
                                       <div
-                                        className="bg-gradient-to-r from-accent to-indigo-500 h-full rounded-full transition-all duration-500"
+                                        className="bg-gradient-to-r from-accent to-amber-200 h-full rounded-full transition-all duration-500"
                                         style={{ width: `${percentage}%` }}
                                       ></div>
                                     </div>
