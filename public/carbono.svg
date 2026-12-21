@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">
+  <title>FaturaX Carbono</title>
+  <defs>
+    <linearGradient id="graphite" x2="0.7" y2="1">
+      <stop stop-color="#343436"/>
+      <stop offset=".56" stop-color="#171719"/>
+      <stop offset="1" stop-color="#09090a"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="1" y2=".48">
+      <stop stop-color="#f7e3be"/>
+      <stop offset=".4" stop-color="#dfbb80"/>
+      <stop offset=".72" stop-color="#ffeac3"/>
+      <stop offset="1" stop-color="#ceaa70"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#graphite)" d="M0 0H50V50H0Z"/>
+  <path fill="url(#gold)" transform="translate(8 9)" d="M1 4h22l-4 6H1zm0 10h15l-4 6H1zm24-10h8l-8 12 8 12h-8l-4-6-4 6H9z"/>
+</svg>
