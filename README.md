@@ -1,44 +1,121 @@
-# FaturaX
+# FaturaX · Carbono
 
-Aplicação em React e TypeScript para conferir faturas de cartão e controlar rateios por pessoa. O modo convidado guarda dados neste navegador. O modo com conta depende de Supabase Auth e PostgreSQL.
+[**Abrir o FaturaX**](https://faturax.vercel.app) · [Testes no GitHub Actions](https://github.com/joacif/faturax/actions/workflows/quality.yml) · [Configuração do banco](#banco-e-implantação)
 
-## Executar e testar
+O FaturaX organiza faturas de cartão de crédito, divide compras entre pessoas e acompanha reembolsos em reais. Quem empresta o cartão pode atribuir 100% de uma compra a outra pessoa. O titular continua responsável perante o banco.
 
-Use Node.js 24 e npm. Sem variáveis de ambiente, o app oferece o modo de demonstração.
+Os lançamentos são manuais ou preenchidos a partir de CSV. O aplicativo não acessa a conta bancária, executa pagamentos, envia cobranças automáticas ou confirma transferências.
+
+## Começar a usar
+
+1. Entre com e-mail e senha ou escolha **Entrar em Modo Offline (Demonstração)** para experimentar com dados de exemplo.
+2. Em uma conta vazia, siga **Primeiros passos**. Cadastre nome, limite, dia de fechamento, vencimento e cor do cartão. Evite inserir número completo, senha ou código de segurança em qualquer campo.
+3. Adicione pessoas em **Amigos**. Para compras pessoais, esse passo é opcional.
+4. Escolha **Conferir minha fatura** para lançar em sequência ou **Lançar só uma compra**. O botão **+** abre o formulário a qualquer momento.
+5. Confira o mês, o cartão, a data original, o valor, os participantes e o calendário antes de salvar. Em **Relatórios**, compare os totais com o extrato.
+
+No celular, a navegação fica no rodapé. A partir de 1024 px, fica no cabeçalho. O tema Carbono usa a fonte Inter local e respeita a preferência de movimento reduzido.
+
+## Onde encontrar cada função
+
+| Área | Recursos |
+| --- | --- |
+| Início | Filtrar cartão, mês e ano. Consultar fatura, parte pessoal, recebido, saldo a receber, categorias, limite estimado e vencimentos. O ícone de olho oculta valores no painel. |
+| Cartões | Cadastrar, editar, consultar compras e registrar pagamento da fatura. A edição do ciclo não recalcula parcelas já gravadas. |
+| Nova compra | Importar CSV, informar categoria e descrição, definir rateio, corrigir a primeira fatura, buscar no histórico, encerrar recorrência ou remover compra elegível. |
+| Amigos | Consultar pendências acumuladas até o mês atual, valores recebidos e saldos futuros por pessoa. Iniciar compra com responsável preenchido e gerar resumo por cartão. |
+| Relatórios | Conferir cotas, registrar recebimentos, consultar lançamentos e projetar 12 meses a partir do filtro, incluindo mensalidades em aberto. Em contas elegíveis, configurar o autenticador. |
+| Cabeçalho | Exportar dados em JSON e sair da sessão local. |
+
+## Compras e rateios
+
+- **À vista** gera uma cobrança. **Parcelada** distribui o total em 2 a 24 parcelas. Marque **Digitei o valor de uma parcela fixa** somente se todas forem iguais. Nessa opção o total é o valor digitado multiplicado pela quantidade. Inclua no total os juros já cobrados pela loja.
+- **Assinatura** recebe o valor mensal e projeta 60 cobranças desde a primeira. Encerrar preserva o mês corrente, parcelas pagas e registros com recebimentos. O servidor usa o calendário de São Paulo. Depois das 60 ocorrências, confira o extrato antes de registrar outra série.
+- **Quem paga?** Sem seleção, o titular assume tudo. Selecionar apenas Luiza atribui tudo a ela. Selecionar Luiza e Gabriel divide entre os dois. Para incluir o titular, selecione também **Eu**.
+- Com vários participantes, escolha divisão igual, valores em reais ou percentuais. Os valores devem fechar o total e os percentuais devem somar 100%. Os resíduos de centavos são distribuídos de forma determinística entre pessoas e parcelas.
+- O pagamento ao banco e o reembolso de outra pessoa são independentes. Em **Parcial**, informe o **total acumulado** recebido naquela cota. Se recebeu R$ 30 e depois R$ 20, informe R$ 50 na segunda edição. Zero estorna o saldo. O histórico de alterações começa na migração financeira.
+- Cartões e pessoas com vínculos não podem ser removidos. Compras com pagamentos ou histórico de recebimentos são protegidas. Revise a confirmação antes de remover uma compra inteira.
+
+### Cadastrar compras anteriores
+
+A data da compra determina o ciclo. Compras no dia do fechamento entram no ciclo seguinte. O vencimento é o primeiro dia configurado após o fechamento, ajustado ao último dia válido do mês. Feriados e datas de processamento podem alterar a fatura real. Em **Conferir com o banco**, ajuste o mês da primeira cobrança ou use **Nesta fatura** para indicar o número da parcela. O sistema rejeita vencimento anterior à compra e adiamento superior a dois meses em relação à estimativa.
+
+Exemplo com fechamento dia 10 e vencimento dia 18. Uma compra de R$ 1.200 em 05/08/2026, dividida em 10 vezes, aparece como 5/10 em dezembro de 2026. Na conferência feita em dezembro, quatro parcelas ficam no histórico, R$ 120 entram na fatura e cinco parcelas ficam projetadas até maio de 2027.
+
+Por padrão, meses anteriores à referência ficam no histórico sem gerar cobrança ou pagamento presumido. A referência para arquivamento nunca avança além do mês atual. Use **Incluir anteriores como pendentes** se os saldos antigos ainda precisarem de baixa. Revise a opção por compra. **Continuar lançando nesta fatura** mantém o formulário aberto para o próximo registro.
+
+## Arquivos e privacidade
+
+| Formato | Como funciona |
+| --- | --- |
+| CSV | Em **Importar CSV**, selecione arquivo UTF-8 com até 1.000.000 bytes e 500 registros. Escolha uma linha por vez. O aviso de possível duplicata compara data, descrição e valor. Confira o cartão e salve. |
+| JSON | **Exportar** baixa os dados financeiros legíveis, inclusive pessoas e recebimentos. Guarde em local protegido. A interface não restaura esse JSON. |
+| ICS | Em **Início**, exporte até 12 datas futuras distintas, incluindo hoje, com lembrete de um dia. O arquivo omite nomes e valores. |
+| PNG | Em **Amigos**, abra a pessoa e escolha compartilhar no cartão. Revise os dados antes de confirmar. O navegador usa o compartilhamento nativo quando disponível ou oferece download. |
+
+Exemplo de CSV com valor decimal em reais e data no formato AAAA-MM-DD.
+
+```csv
+data;descricao;valor
+2026-06-01;Mercado;35,90
+2026-06-02;Transporte;18,00
+```
+
+O modo convidado armazena alterações no navegador em `fx_ledger_v2`. As cinco coleções legadas são lidas se a nova chave não existir. O armazenamento é compartilhado por quem usa o mesmo perfil do navegador. Limpar os dados do site pode apagar os lançamentos. A demonstração não sincroniza com a conta e não garante abertura sem conexão. Exporte antes de limpar ou trocar de aparelho.
+
+## Desenvolvimento
+
+Use Node.js 24, npm e Git.
 
 ```sh
+git clone https://github.com/joacif/faturax.git
+cd faturax
 npm ci
 npm run dev
 ```
 
-Em outro terminal, execute a verificação com as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY vazias para gerar o build de demonstração. O teste de nuvem monta outro build com domínio fictício. As requisições do navegador são interceptadas.
+Abra o endereço indicado pelo Vite. Sem variáveis de ambiente, use a demonstração. Para habilitar contas, copie `.env.example` para `.env.local`, preencha as duas variáveis e reinicie o servidor.
+
+| Variável | Valor |
+| --- | --- |
+| VITE_SUPABASE_URL | URL HTTPS do projeto Supabase |
+| VITE_SUPABASE_ANON_KEY | Chave publicável ou anon do mesmo projeto |
+
+Variáveis VITE são incorporadas ao JavaScript público durante o build. Nunca coloque chaves administrativas, service_role, tokens pessoais ou senha do banco no cliente. Não versione o arquivo local.
+
+### Estrutura
+
+| Caminho | Responsabilidade |
+| --- | --- |
+| [src/App.tsx](src/App.tsx) | React e TypeScript, sessão, navegação, operações e telas |
+| [src/lib/finance.ts](src/lib/finance.ts) | Datas civis, rateios em centavos e parcelas |
+| [src/lib/supabase.ts](src/lib/supabase.ts) | Cliente, tipos e leitura paginada do banco |
+| [src/lib](src/lib) | Demonstração e calendário |
+| [src](src) | Componentes FirstInvoice, Import, Forecast e SecondFactor, estilos Tailwind e CSS |
+| [supabase](supabase) | Conferências e migrações PostgreSQL |
+| [vercel.json](vercel.json) | Rotas da aplicação e cabeçalhos de segurança |
+
+### Testes e build
+
+Execute com as duas variáveis VITE do Supabase vazias no build de demonstração. Os testes de conta criam um segundo build com domínio fictício e interceptam as requisições.
 
 ```sh
+npm audit --audit-level=high
 npm run build
 npm test
-npx playwright install chromium
+npx playwright install --with-deps chromium
 npm run test:e2e
-npm audit
+npm run preview
 ```
 
-O Playwright usa Chromium local quando disponível. A variável CHROMIUM permite indicar o executável. A rotina em .github/workflows/quality.yml verifica o build e os testes a cada push e pull request.
+O preview serve a pasta `dist`. O Playwright usa o Chromium local quando disponível. A variável `CHROMIUM` permite indicar o executável. O [workflow de qualidade](.github/workflows/quality.yml) roda em pushes, pull requests e execução manual.
 
-- tests/finance.test.mjs cobre calendário, valores personalizados, percentuais e conservação de centavos.
-- tests/database.test.mjs reconstrói o banco em memória, simula papéis, identidade e nível de autenticação, testa integridade, isolamento, repetição de operação, estorno e rollback.
-- tests/app.mjs cobre o modo local com relógio controlado, telas em diferentes larguras, recebimentos, calendário, CSV e regras automatizadas de acessibilidade.
-- tests/cloud.mjs exercita falhas de leitura e escrita, encerramento de sessão e preservação do rascunho com a API simulada.
-
-## Regras de uso
-
-A compra feita no dia do fechamento passa para o ciclo seguinte. O vencimento usa o primeiro dia configurado depois do fechamento e respeita o último dia de cada mês. Verifique exceções do emissor. As datas de compras são civis. A baixa de compras antigas exige confirmação manual.
-
-O valor digitado para uma assinatura é mensal. A agenda contém 60 ocorrências. O encerramento preserva o mês atual, pagamentos e registros de recebimentos. O servidor usa o calendário de São Paulo para o encerramento. O simulador mostra 12 competências e considera as mensalidades de cada mês. O limite é uma estimativa, sem integração bancária.
-
-O rateio considera apenas pessoas selecionadas. Sem seleção, o titular assume tudo. A soma em reais precisa coincidir com o total, ou os percentuais devem somar 100%. Centavos residuais são distribuídos de forma determinística.
-
-Pagar ao emissor mantém os reembolsos em aberto. Em Relatórios, use Parcial e informe o total acumulado já recebido da pessoa naquela cota. Para reverter, informe zero. O histórico de alterações começa na migração. A área Pessoas exibe pendências acumuladas até o mês corrente. Use Relatórios para detalhes futuros.
-
-Em Nova compra, abra Importar CSV. Use UTF-8 com cabeçalho data;descricao;valor e uma linha por compra, por exemplo 2026-06-01;Mercado;35,90. A importação faz prévia e preenchimento de uma linha por vez. Confira as possíveis duplicatas. Selecione o cartão e confirme. Exportar gera um arquivo JSON com dados financeiros legíveis. Guarde-o em local seguro. O calendário baixa um arquivo ICS com até 12 próximas datas, sem valores ou nomes.
+| Suíte | Cobertura |
+| --- | --- |
+| [Finanças](tests/finance.test.mjs) | Centavos, rateios, fechamento, fevereiro, virada de ano e compras antigas |
+| [Banco](tests/database.test.mjs) | PGlite em memória, migrações, isolamento, MFA, atomicidade, repetição, estorno e exclusões |
+| [Interface](tests/app.mjs) | Chromium, primeiros passos, filtros, lançamentos, arquivos, pagamentos, persistência, proteção de vínculos e verificações axe nos estados visitados |
+| [Sessão](tests/cloud.mjs) | API simulada, cadastro, pedido de recuperação, login, logout, falhas e repetição de gravação |
 
 ## Banco e implantação
 
@@ -50,8 +127,17 @@ Em Nova compra, abra Importar CSV. Use UTF-8 com cabeçalho data;descricao;valor
 4. Configure as variáveis públicas a partir de .env.example, usando a chave publicável ou anon. Nunca use chaves administrativas no cliente. Confira a origem de conexão em vercel.json caso o ambiente mude. Configure o endereço de retorno da recuperação de senha no Supabase e habilite TOTP antes de oferecer a opção em Relatórios. Teste recuperação, cadastro, login, segundo fator e logout em homologação.
 5. Interrompa escritas, aplique a migração em transação e publique o cliente correspondente. Valide totais por competência, pessoa e cartão com a cópia anterior. Para reversão depois de um commit, preserve as novas operações para reconciliação, restaure a cópia verificada e volte ao cliente compatível antes de reabrir as escritas.
 
-O convidado usa fx_ledger_v2 após a primeira alteração. As cinco coleções legadas são lidas quando não há novo registro e permanecem armazenadas. Entrar em uma conta mantém os dados locais separados. Para remover os dados do aparelho, exporte antes de limpar o armazenamento deste site. Um navegador compartilhado permite acesso ao modo convidado.
+### Ordem e controles
 
-### Validações pendentes no ambiente real
+- O [esquema inicial](schema.sql) sozinho é insuficiente. Para uma instalação nova, execute-o e aplique todos os arquivos de [migração](supabase/migrations) em ordem crescente, antes de permitir acesso.
+- Para o esquema legado, rode a [conferência prévia](supabase/checks/before_ledger.sql) e investigue contagens diferentes de zero. Compare o histórico do ambiente com os arquivos locais antes de executar SQL. Projetos já atualizados não devem repetir migrações.
+- A migração `ledger_integrity` adiciona titularidade, histórico e controle transacional. A migração `fix_purchase_removal` corrige a referência à tabela na exclusão de compras.
+- `cards` e `friends` representam cartões e pessoas. `purchases` contém compras, `installments` guarda parcelas, `installment_friends` registra cotas e `receipts` mantém eventos de recebimento e estorno.
+- As seis tabelas usam segurança por linha. O cliente autenticado chama `public.fx_write` para operações financeiras. A implementação em `fx_private` verifica titularidade e segundo fator quando habilitado. Mantenha as permissões das migrações.
+- Configure a URL do site e a lista de redirecionamentos do Supabase Auth para as origens utilizadas. O fluxo **Esqueci a senha** retorna à origem atual. Para ativar a verificação em duas etapas, abra **Relatórios**, escaneie o QR com seu autenticador e confirme o código de seis dígitos. Preserve o acesso ao autenticador.
 
-Ainda é necessário ensaiar a migração sobre uma cópia do banco efetivo, conferir as configurações do Supabase e do domínio de publicação e validar o compartilhamento e a acessibilidade no Safari e em iPhone físico. O controle de sessão nos testes usa respostas sintéticas. As verificações automatizadas de acessibilidade cobrem os estados visitados no Chromium.
+### Publicação e validação
+
+A produção usa a branch `main` na Vercel, com build `npm run build` e saída `dist`. Configure as duas variáveis também na Vercel. Se mudar de projeto, ajuste a diretiva `connect-src` na política de segurança. Depois do deploy confira o domínio, os arquivos publicados e o resultado do GitHub Actions.
+
+Os testes automatizados usam dados locais e respostas simuladas. Em homologação, valide também entrega dos e-mails, retorno do link de recuperação, TOTP com dispositivo real, persistência após novo login, isolamento entre duas contas e compartilhamento nativo em iPhone e Android. A análise automática de acessibilidade é parcial.
