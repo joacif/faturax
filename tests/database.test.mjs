@@ -54,6 +54,10 @@ test('migração, isolamento, atomicidade, repetição e reversão', async (t) =
   await write('receipt', r)
   await write('receipt', r)
   assert.equal((await balance()).amount, 12)
+  await assert.rejects(write('receipt', { ...r, id: uid() }), /Saldo mudou/)
+  await assert.rejects(write('receipt', { ...r, id: uid(), previous: 12, delta: 9 }))
+  await assert.rejects(write('remove', { id: p.id }), /Histórico protegido/)
+  assert.equal((await balance()).amount, 12)
   await write('receipt', { ...r, id: uid(), previous: 12, delta: -12 })
   assert.equal((await balance()).amount, 0)
   await db.exec(
@@ -69,6 +73,10 @@ test('migração, isolamento, atomicidade, repetição e reversão', async (t) =
   )
   await assert.rejects(write('bank', { id: past.id, ids: [past.id], status: 'paid' }))
   await assert.rejects(write('receipt', { ...r, id: uid(), share_id: past.share }))
+  const removable = { ...p, id: uid() }
+  await write('purchase', removable)
+  await write('remove', { id: removable.id })
+  assert.equal((await one('select count(*)::int n from purchases')).n, 2)
   await as(b)
   for (const name of ['friends', 'cards', 'purchases', 'installments', 'installment_friends', 'receipts'])
     assert.equal((await one('select count(*)::int n from ' + name)).n, 0)
