@@ -1,3 +1,4 @@
+import { PersonSummary } from './PersonSummary'
 import { Forecast } from './Forecast'
 import { SecondFactor } from './SecondFactor'
 import { Import } from './Import'
@@ -1362,7 +1363,7 @@ export default function App() {
         )}
 
         {/* TOP BAR */}
-        <header className="px-6 py-4 flex items-center justify-between border-b border-border bg-card/40 sticky top-0 z-40 backdrop-blur-md">
+        <header className="px-6 py-4 flex items-center justify-between border-b border-border bg-card/40 sticky top-0 z-40">
           <div className="brand flex items-center gap-2">
             <svg width="30" height="28" viewBox="0 0 36 32" fill="#e6c892" aria-hidden="true">
               <path d="M1 4h22l-4 6H1zm0 10h15l-4 6H1zm24-10h8l-8 12 8 12h-8l-4-6-4 6H9z" />
@@ -2613,6 +2614,37 @@ export default function App() {
                             className="border-t border-border/50 pt-3.5 space-y-3"
                             onClick={(e) => e.stopPropagation()}
                           >
+                            {!person.isOwner && (
+                              <PersonSummary
+                                id={person.id}
+                                items={installments}
+                                shares={installmentFriends}
+                                month={today.slice(0, 7)}
+                                add={() => {
+                                  if (
+                                    (purchaseAmount || purchaseDesc) &&
+                                    !confirm('Substituir o lançamento em edição?')
+                                  )
+                                    return
+                                  setPurchaseAmount('')
+                                  setPurchaseDesc('')
+                                  setInvoice(today.slice(0, 7))
+                                  setPurchaseDate(today)
+                                  setFirstMonth('')
+                                  setPerItem(false)
+                                  setTrackPast(false)
+                                  setBatch(false)
+                                  setStartMode('single')
+                                  setPurchaseIsRecurrent(false)
+                                  setPurchaseInstallments('1')
+                                  setPurchaseCategory('Geral')
+                                  setSelectedFriendsForDivision([person.id])
+                                  setMode('igual')
+                                  setInputs({})
+                                  setActiveTab('purchases')
+                                }}
+                              />
+                            )}
                             {friendCardGroups.length === 0 ? (
                               <p className="text-xs text-textMuted text-center py-2">
                                 Nenhuma parcela ativa para {person.name} nos ciclos vigentes dos cartões.
