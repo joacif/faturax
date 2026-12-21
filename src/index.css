@@ -425,4 +425,89 @@ button.bg-accent,
     padding: 36px 0;
   }
 }
-@media(max-width:1023px){.fx-shell header{backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media (max-width: 1023px) {
+  .fx-shell header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+.fxdash {
+  display: grid;
+  gap: 28px;
+  grid-column: 1/-1;
+  animation: slideUp 0.25s ease-out;
+  font-variant-numeric: tabular-nums;
+}
+.fxdash small {
+  display: block;
+  color: #b5b5b7;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.fxdash h3 {
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.fxdash b {
+  font-weight: 600;
+}
+.fxstats,
+.fxrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: clamp(12px, 3.6vw, 16px);
+}
+.fxstats > div:last-child {
+  color: #e6c892;
+}
+.fxrow {
+  align-items: center;
+  border-bottom: 1px solid #303033;
+  text-align: left;
+  width: 100%;
+  padding: 12px 0;
+  font-size: 14px;
+}
+.fxrow b {
+  flex-shrink: 0;
+}
+.fxmetal {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 182px;
+  padding: 21px;
+  margin-top: 24px;
+  border-radius: 20px;
+  text-align: left;
+  box-shadow: inset 0 0 0 1px #ffffff21;
+  background:
+    linear-gradient(115deg, #49494a, #161616 53%, transparent 54%),
+    repeating-linear-gradient(58deg, #aaa18555 0 1px, transparent 1px 4px),
+    linear-gradient(115deg, #343437, #19191a);
+  transition: transform 0.2s;
+}
+.fxmetal:active,
+.fxrow:active {
+  transform: scale(0.98);
+}
+.fxmetal i {
+  display: block;
+  width: 36px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(120deg, #a48458, #fbeac8, #907146);
+}
+@media (min-width: 768px) {
+  .fxdash {
+    grid-template-columns: 1fr 1fr;
+    gap: 7%;
+  }
+  .fxmetal {
+    min-height: 235px;
+    padding: 30px;
+  }
+}

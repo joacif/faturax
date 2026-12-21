@@ -14,6 +14,9 @@ import {
   Home,
   LogOut,
   Plus,
+  Eye,
+  EyeOff,
+  Nfc,
   Trash2,
   Check,
   User as UserIcon,
@@ -1127,6 +1130,11 @@ export default function App() {
     installments.some(
       (i) => i.purchase_id === id && i.status === 'pending' && i.due_date.slice(0, 7) > today.slice(0, 7),
     )
+  const [masked, setMasked] = useState(false)
+  const display = (v: number) => (masked ? '••••' : money(Math.round(v * 100)))
+  const remaining = Math.max(0, friendsShareTotal - friendsReceivedTotal)
+  const featured =
+    enrichedMonthInstallments.find((r) => r.status === 'pending') ?? enrichedMonthInstallments[0]
   const period = new Date(selectedYear, selectedMonth - 1, 1).toLocaleDateString('pt-BR', {
     month: 'long',
     year: 'numeric',
@@ -1506,226 +1514,252 @@ export default function App() {
             {/* ================= ABA: INÍCIO (DASHBOARD) ================= */}
             {activeTab === 'home' && (
               <div className="space-y-6 animate-slide-up responsive">
-                {/* Header de Boas Vindas */}
-                <div>
-                  <h2 className="text-2xl font-bold text-white tracking-tight">Painel Financeiro</h2>
-                  <p className="text-textMuted text-xs">{period}</p>
-                </div>
-
-                {/* CARD DE FATURA TOTAL DO MÊS */}
-                <div className="bg-gradient-to-br from-indigo-950/40 via-card to-card border border-border rounded-3xl p-6 shadow-premium relative overflow-hidden">
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-accent/10 rounded-full blur-2xl"></div>
-                  <p className="text-xs text-textMuted font-medium uppercase tracking-wider">
-                    Fatura Consolidada ({period})
-                  </p>
-                  <h3 className="text-3xl font-extrabold text-white mt-1">
-                    R$ {totalFaturasMese.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </h3>
-
-                  <div className="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-border">
-                    <div>
-                      <span className="text-[11px] text-textMuted uppercase block">Sua Parte</span>
-                      <span className="text-sm font-bold text-white">
-                        R$ {ownerShareTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </span>
+                <div className="fxdash" key={period + selectedReportCardId}>
+                  <section>
+                    <h2 className="sr-only">Painel Financeiro</h2>
+                    <div className="flex justify-between items-center">
+                      <span>Total das faturas</span>
+                      <button
+                        aria-label={masked ? 'Mostrar valores' : 'Ocultar valores'}
+                        onClick={() => setMasked(!masked)}
+                      >
+                        {masked ? <EyeOff /> : <Eye />}
+                      </button>
                     </div>
-                    <div>
-                      <span className="text-[11px] text-textMuted uppercase block">A Receber</span>
-                      <span className="text-sm font-bold text-accent">
-                        R${' '}
-                        {Math.max(0, friendsShareTotal - friendsReceivedTotal).toLocaleString('pt-BR', {
-                          minimumFractionDigits: 2,
-                        })}
-                      </span>
+                    <strong className="text-4xl tracking-tight">{display(totalFaturasMese)}</strong>
+                    <div className="flex gap-1 my-4 h-1" aria-hidden="true">
+                      {[ownerShareTotal, friendsReceivedTotal, remaining].map((v, i) => (
+                        <span key={i} style={{ flex: v, background: ['#e6c892', '#929193', '#49494c'][i] }} />
+                      ))}
                     </div>
-                  </div>
-
-                  {/* Barra de Progresso de Recebimento de Amigos */}
-                  {friendsShareTotal > 0 && (
-                    <div className="mt-4">
-                      <div className="flex justify-between text-[11px] text-textMuted mb-1.5">
-                        <span>Progresso dos rateios</span>
-                        <span>
-                          R$ {friendsReceivedTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} de
-                          R$ {friendsShareTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                        </span>
-                      </div>
-                      <div className="w-full bg-zinc-800 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-success h-full transition-all duration-500"
-                          style={{ width: `${(friendsReceivedTotal / friendsShareTotal) * 100}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* MÉTROCA DE LIMITE GERAL */}
-                <div className="bg-card border border-border rounded-2xl p-4">
-                  <div className="flex justify-between items-center mb-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <CardIcon className="w-4 h-4 text-textMuted" />
-                      <span className="text-xs text-textMuted font-medium">
-                        Limite de Crédito Consolidado
-                      </span>
-                    </div>
-                    <span className="text-xs font-bold text-white">
-                      {limitStats.percentage.toFixed(0)}% Utilizado
-                    </span>
-                  </div>
-                  <div className="w-full bg-zinc-900 rounded-full h-2 overflow-hidden mb-3">
-                    <div
-                      className="bg-gradient-to-r from-accent to-purple-500 h-full transition-all duration-500"
-                      style={{ width: `${limitStats.percentage}%` }}
-                    ></div>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <div>
-                      <span className="text-textMuted block text-[11px] uppercase">Disponível</span>
-                      <span className="font-semibold text-emerald-400">
-                        R$ {limitStats.available.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-textMuted block text-[11px] uppercase">Total</span>
-                      <span className="font-semibold text-zinc-400">
-                        R$ {limitStats.total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* GRÁFICO SIMPLES POR CATEGORIA */}
-                <div className="bg-card border border-border rounded-2xl p-4">
-                  <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">
-                    Gastos por Categoria ({period})
-                  </h4>
-
-                  {categoryStats.length === 0 ? (
-                    <p className="text-xs text-textMuted text-center py-4">
-                      Nenhuma compra parcelada neste mês.
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {categoryStats.map((stat) => {
-                        const percentage = totalFaturasMese > 0 ? (stat.value / totalFaturasMese) * 100 : 0
-                        return (
-                          <div key={stat.name} className="space-y-1">
-                            <div className="flex justify-between text-xs">
-                              <span className="text-slate-300 font-medium">{stat.name}</span>
-                              <span className="text-white font-bold">
-                                R$ {stat.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div className="w-full bg-zinc-900 rounded-full h-1">
-                              <div
-                                className="bg-accent h-1 rounded-full"
-                                style={{ width: `${percentage}%` }}
-                              ></div>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* RATEIOS POR AMIGO RESUMO */}
-                <div className="bg-card border border-border rounded-2xl p-4">
-                  <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">
-                    Quem te deve este mês
-                  </h4>
-                  {friendsDebtsForMonth.length === 0 ? (
-                    <p className="text-xs text-textMuted text-center py-4">
-                      Tudo limpo! Ninguém te deve neste mês.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-border">
-                      {friendsDebtsForMonth.map((friend) => {
-                        const allPaid =
-                          Math.round(friend.received * 100) >= Math.round(friend.toReceive * 100)
-                        return (
-                          <div
-                            key={friend.id}
-                            className="flex justify-between items-center py-2.5 first:pt-0 last:pb-0"
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-xs font-extrabold text-accent">
-                                {friend.name.substring(0, 2).toUpperCase()}
-                              </div>
-                              <div>
-                                <span className="text-xs font-semibold text-white block">{friend.name}</span>
-                                <span className="text-[11px] text-textMuted">
-                                  {allPaid
-                                    ? 'Totalmente pago'
-                                    : `Recebido ${money(Math.round(friend.received * 100))} de ${money(Math.round(friend.toReceive * 100))}`}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <span
-                                className={`text-xs font-bold ${allPaid ? 'text-success' : 'text-accent'}`}
-                              >
-                                {money(Math.round((friend.toReceive - friend.received) * 100))}
-                              </span>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* PRÓXIMOS VENCIMENTOS */}
-                <div className="space-y-3">
-                  <h4 className="text-xs font-semibold text-white uppercase tracking-wider">
-                    Próximos Vencimentos (15 dias)
-                  </h4>
-                  <button className="text-sm text-accent" onClick={() => remind(installments, today)}>
-                    Exportar até 12 lembretes para o calendário
-                  </button>
-
-                  {upcomingBills.length === 0 ? (
-                    <p className="text-xs text-textMuted text-center py-6 bg-card/30 border border-dashed border-border rounded-2xl">
-                      Nenhuma parcela pendente nos próximos 15 dias.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {upcomingBills.map((bill) => (
-                        <div
-                          key={bill.id}
-                          className="bg-card border border-border hover:border-border/80 p-3.5 rounded-xl flex items-center justify-between card-hover-effect"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-2.5 h-10 rounded bg-danger"></div>
-                            <div>
-                              <span className="text-xs font-bold text-white block">{bill.desc}</span>
-                              <span className="text-[11px] text-textMuted flex items-center gap-1">
-                                <span
-                                  className={`w-2 h-2 rounded-full bg-gradient-to-r ${bill.cardColor}`}
-                                ></span>
-                                {bill.cardName} •{' '}
-                                {bill.isRecurrent ? 'Recorrente' : `Parc. ${bill.installment_number}`}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <span className="text-xs font-extrabold text-white block">
-                              R$ {bill.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </span>
-                            <span className="text-[11px] text-danger font-semibold bg-danger/10 px-1.5 py-0.5 rounded uppercase">
-                              Vence{' '}
-                              {new Date(bill.due_date + 'T12:00:00').toLocaleDateString('pt-BR', {
-                                day: '2-digit',
-                                month: '2-digit',
-                              })}
-                            </span>
-                          </div>
+                    <div className="fxstats">
+                      {['Sua parte', 'Recebido', 'A receber'].map((name, i) => (
+                        <div key={name}>
+                          <small>{name}</small>
+                          <b>{display([ownerShareTotal, friendsReceivedTotal, remaining][i])}</b>
                         </div>
                       ))}
                     </div>
-                  )}
+                    {!cards.length ? (
+                      <button
+                        className="fxmetal"
+                        onClick={() => {
+                          setShowAddCardForm(true)
+                          setActiveTab('cards')
+                        }}
+                      >
+                        Cadastrar primeiro cartão <Plus />
+                      </button>
+                    ) : (
+                      featured && (
+                        <button
+                          className="fxmetal"
+                          onClick={() => {
+                            setSelectedReportCardId(featured.cardId)
+                            setActiveTab('reports')
+                          }}
+                        >
+                          <span className="flex justify-between">
+                            {featured.cardName}
+                            <Nfc />
+                          </span>
+                          <i />
+                          <span>
+                            <span className="block text-xs">
+                              Fatura de {period} · vence dia {featured.due_date.slice(-2)}
+                            </span>
+                            <b className="text-2xl">
+                              {display(
+                                enrichedMonthInstallments
+                                  .filter((r) => r.cardId === featured.cardId)
+                                  .reduce((n, r) => n + r.amount, 0),
+                              )}
+                            </b>
+                          </span>
+                        </button>
+                      )
+                    )}
+                    {cards.length > 0 && !purchases.length && (
+                      <button
+                        className="text-accent mt-5"
+                        onClick={() => {
+                          setStartMode('batch')
+                          setBatch(true)
+                          setInvoice(selectedYear + '-' + String(selectedMonth).padStart(2, '0'))
+                          setActiveTab('purchases')
+                        }}
+                      >
+                        Cadastrar minha primeira fatura →
+                      </button>
+                    )}
+                  </section>
+                  <section>
+                    <h3>Reembolsos</h3>
+                    {!friendsDebtsForMonth.length && <small>Sem rateios neste período.</small>}
+                    {friendsDebtsForMonth.map((f) => (
+                      <button
+                        key={f.id}
+                        className="fxrow"
+                        onClick={() => {
+                          setExpandedFriendId(f.id)
+                          setActiveTab('friends')
+                        }}
+                      >
+                        <span>
+                          {f.name}
+                          <small>
+                            {Math.round((f.toReceive - f.received) * 100) > 0 ? 'A receber' : 'Recebido'}
+                          </small>
+                        </span>
+                        <b>
+                          {display(
+                            Math.round((f.toReceive - f.received) * 100) > 0
+                              ? f.toReceive - f.received
+                              : f.received,
+                          )}
+                        </b>
+                      </button>
+                    ))}
+                    <h3 className="mt-6">Compras da fatura</h3>
+                    {!enrichedMonthInstallments.length && <small>Nenhum lançamento neste período.</small>}
+                    {enrichedMonthInstallments.slice(0, 5).map((r) => (
+                      <button key={r.id} className="fxrow" onClick={() => setActiveTab('reports')}>
+                        <span>
+                          {r.purchaseDesc}
+                          <small>
+                            {r.cardName} ·{' '}
+                            {r.isRecurrent ? 'Assinatura' : r.installment_number + '/' + r.totalInstallments}
+                          </small>
+                        </span>
+                        <b>{display(r.amount)}</b>
+                      </button>
+                    ))}
+                  </section>
                 </div>
+                {!masked && (
+                  <>
+                    {' '}
+                    {/* MÉTROCA DE LIMITE GERAL */}
+                    <div className="bg-card border border-border rounded-2xl p-4">
+                      <div className="flex justify-between items-center mb-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <CardIcon className="w-4 h-4 text-textMuted" />
+                          <span className="text-xs text-textMuted font-medium">
+                            Limite de Crédito Consolidado
+                          </span>
+                        </div>
+                        <span className="text-xs font-bold text-white">
+                          {limitStats.percentage.toFixed(0)}% Utilizado
+                        </span>
+                      </div>
+                      <div className="w-full bg-zinc-900 rounded-full h-2 overflow-hidden mb-3">
+                        <div
+                          className="bg-gradient-to-r from-accent to-purple-500 h-full transition-all duration-500"
+                          style={{ width: `${limitStats.percentage}%` }}
+                        ></div>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <div>
+                          <span className="text-textMuted block text-[11px] uppercase">Disponível</span>
+                          <span className="font-semibold text-emerald-400">
+                            R$ {limitStats.available.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-textMuted block text-[11px] uppercase">Total</span>
+                          <span className="font-semibold text-zinc-400">
+                            R$ {limitStats.total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    {/* GRÁFICO SIMPLES POR CATEGORIA */}
+                    <div className="bg-card border border-border rounded-2xl p-4">
+                      <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">
+                        Gastos por Categoria ({period})
+                      </h4>
+
+                      {categoryStats.length === 0 ? (
+                        <p className="text-xs text-textMuted text-center py-4">
+                          Nenhuma compra parcelada neste mês.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {categoryStats.map((stat) => {
+                            const percentage =
+                              totalFaturasMese > 0 ? (stat.value / totalFaturasMese) * 100 : 0
+                            return (
+                              <div key={stat.name} className="space-y-1">
+                                <div className="flex justify-between text-xs">
+                                  <span className="text-slate-300 font-medium">{stat.name}</span>
+                                  <span className="text-white font-bold">
+                                    R$ {stat.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                  </span>
+                                </div>
+                                <div className="w-full bg-zinc-900 rounded-full h-1">
+                                  <div
+                                    className="bg-accent h-1 rounded-full"
+                                    style={{ width: `${percentage}%` }}
+                                  ></div>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                    {/* PRÓXIMOS VENCIMENTOS */}
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-semibold text-white uppercase tracking-wider">
+                        Próximos Vencimentos (15 dias)
+                      </h4>
+                      <button className="text-sm text-accent" onClick={() => remind(installments, today)}>
+                        Exportar até 12 lembretes para o calendário
+                      </button>
+
+                      {upcomingBills.length === 0 ? (
+                        <p className="text-xs text-textMuted text-center py-6 bg-card/30 border border-dashed border-border rounded-2xl">
+                          Nenhuma parcela pendente nos próximos 15 dias.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {upcomingBills.map((bill) => (
+                            <div
+                              key={bill.id}
+                              className="bg-card border border-border hover:border-border/80 p-3.5 rounded-xl flex items-center justify-between card-hover-effect"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="w-2.5 h-10 rounded bg-danger"></div>
+                                <div>
+                                  <span className="text-xs font-bold text-white block">{bill.desc}</span>
+                                  <span className="text-[11px] text-textMuted flex items-center gap-1">
+                                    <span
+                                      className={`w-2 h-2 rounded-full bg-gradient-to-r ${bill.cardColor}`}
+                                    ></span>
+                                    {bill.cardName} •{' '}
+                                    {bill.isRecurrent ? 'Recorrente' : `Parc. ${bill.installment_number}`}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-xs font-extrabold text-white block">
+                                  R$ {bill.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                </span>
+                                <span className="text-[11px] text-danger font-semibold bg-danger/10 px-1.5 py-0.5 rounded uppercase">
+                                  Vence{' '}
+                                  {new Date(bill.due_date + 'T12:00:00').toLocaleDateString('pt-BR', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}{' '}
               </div>
             )}
 
