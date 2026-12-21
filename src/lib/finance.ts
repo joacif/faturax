@@ -75,3 +75,33 @@ export function schedule(
     return { amount: parts.reduce((s, p) => s + p.amount, 0) / 100, parts }
   })
 }
+
+// Use civil months, never elapsed days: February may shorten a due date.
+export function monthDistance(from: string, to: string) {
+  const serial = (s: string) => {
+    const [y, m] = s.split('-').map(Number)
+    if (!/^\d{4}-\d\d$/.test(s.slice(0, 7)) || y < 1900 || y > 9900 || m < 1 || m > 12)
+      throw Error('Confira o mês da fatura.')
+    return y * 12 + m
+  }
+  return serial(to) - serial(from)
+}
+
+export function invoiceDates(
+  date: string,
+  closing: number,
+  payment: number,
+  firstMonth: string,
+  count: number,
+  historyBefore: string,
+) {
+  const estimate = due(date, closing, payment)
+  const delta = firstMonth ? monthDistance(estimate, firstMonth) : 0
+  const first = monthlyDate(estimate, delta, payment)
+  if (first < date || delta > 2)
+    throw Error('A primeira fatura não corresponde à data da compra. Confira o extrato.')
+  return Array.from({ length: count }, (_, i) => {
+    const due_date = monthlyDate(first, i, payment)
+    return { due_date, historical: !!historyBefore && monthDistance(due_date, historyBefore) > 0 }
+  })
+}

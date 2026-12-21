@@ -7,7 +7,7 @@ alter table public.purchases add column if not exists is_recurrent boolean;
 alter table public.purchases add column ended_on date, add unique(user_id,id),
  add foreign key(user_id,card_id) references public.cards(user_id,id),
  add check(total_amount>0 and length(trim(description)) between 1 and 200 and installments_count<=60) not valid;
-alter table public.installments add column user_id uuid default auth.uid();
+alter table public.installments add column user_id uuid default auth.uid(), add column historical boolean not null default false;
 update public.installments i set user_id=p.user_id from public.purchases p where i.purchase_id=p.id;
 alter table public.installments alter user_id set not null, add unique(user_id,id),
  add unique(purchase_id,installment_number), add check(amount>0) not valid,
@@ -69,8 +69,8 @@ begin
    n:=n+1; subtotal:=0; val:=(item->>'amount')::numeric;
    if n>p.installments_count or (p.is_recurrent and val<>p.total_amount) or (item->>'due_date')::date<p.purchase_date then raise exception 'Parcela inválida'; end if;
    total:=total+val;
-   insert into public.installments(user_id,purchase_id,installment_number,amount,due_date)
-    values(u,k,n,val,(item->>'due_date')::date) returning id into inst;
+   insert into public.installments(user_id,purchase_id,installment_number,amount,due_date,historical)
+    values(u,k,n,val,(item->>'due_date')::date,coalesce((item->>'historical')::boolean,false)) returning id into inst;
    for part in select * from jsonb_array_elements(item->'shares') loop
     subtotal:=subtotal+round((part->>'amount')::numeric,2);
     insert into public.installment_friends(user_id,installment_id,friend_id,amount)
@@ -81,13 +81,13 @@ begin
   if n<>p.installments_count or (not p.is_recurrent and total<>p.total_amount) then raise exception 'Soma inválida'; end if;
  elsif op='receipt' then
   if exists(select 1 from public.receipts where user_id=u and id=k) then return; end if;
-  select * into strict s from public.installment_friends where user_id=u and id=(payload->>'share_id')::uuid for update;
+  select * into strict s from public.installment_friends where user_id=u and installment_id in (select id from public.installments where user_id=u and not historical) and id=(payload->>'share_id')::uuid for update;
   val:=(payload->>'delta')::numeric;
   if s.received is distinct from (payload->>'previous')::numeric then raise exception 'Saldo mudou'; end if;
   insert into public.receipts(id,user_id,share_id,delta) values(k,u,s.id,val);
   update public.installment_friends set received=received+val,status=case when received+val=amount then 'paid' else 'pending' end where id=s.id and user_id=u;
  elsif op='bank' then
-  update public.installments set status=payload->>'status' where user_id=u and id in
+  update public.installments set status=payload->>'status' where user_id=u and not historical and id in
    (select value::uuid from jsonb_array_elements_text(payload->'ids'));
   if not found then raise exception 'Parcela indisponível'; end if;
  elsif op='end' then

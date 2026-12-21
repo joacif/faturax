@@ -58,6 +58,12 @@ test('migração, isolamento, atomicidade, repetição e reversão', async (t) =
   await assert.rejects(write('bank', { id, ids: [id], status: 'pending' }))
   await db.exec("set test.aal='aal2'")
   assert.equal((await one('select count(*)::int n from cards')).n, 1)
+  await write('purchase', { ...p, id: uid(), items: [{ ...item, historical: true }] })
+  const past = await one(
+    'select i.id,f.id as share from installments i join installment_friends f on i.id=f.installment_id where historical',
+  )
+  await assert.rejects(write('bank', { id: past.id, ids: [past.id], status: 'paid' }))
+  await assert.rejects(write('receipt', { ...r, id: uid(), share_id: past.share }))
   await as(b)
   for (const name of ['friends', 'cards', 'purchases', 'installments', 'installment_friends', 'receipts'])
     assert.equal((await one('select count(*)::int n from ' + name)).n, 0)

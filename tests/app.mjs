@@ -63,7 +63,7 @@ try {
   assert.equal(await f.locator('[type=date]').inputValue(), '2026-06-01')
   await f.locator('[type=text]').fill('Streaming')
   await f.locator('[type=number]').fill('60')
-  await f.locator('#purchaseIsRecurrent').check()
+  await click('Assinatura')
   await f.getByText('Carlos', { exact: true }).click()
   await f.getByText('Mariana', { exact: true }).click()
   await audit()
@@ -78,15 +78,44 @@ try {
   assert.ok((await p.locator('main').innerText()).includes('Streaming'))
   await p.getByTitle('Lançar Nova Compra').click()
   await click('Importar CSV')
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'amostra.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from('data;descricao;valor\n2026-06-01;Café;20,90'),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'amostra.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('data;descricao;valor\n2026-06-01;Café;20,90'),
+  })
   await p.getByText(/2026-06-01 · Café/).click()
   assert.equal(await f.locator('[type=number]').inputValue(), '20.9')
+  await f.locator('[type=text]').fill('Compra de fevereiro')
+  await f.locator('[type=date]').fill('2026-02-01')
+  await f.locator('[type=number]').fill('120')
+  await f.getByText('Parcelada', { exact: true }).click()
+  await f.getByRole('combobox', { name: 'Parcelas' }).selectOption('10')
+  await f.getByLabel('Digitei o valor de uma parcela fixa').check()
+  await f.getByText('Carlos', { exact: true }).click()
+  assert.equal(await f.getByRole('combobox', { name: 'Nesta fatura' }).inputValue(), '5')
+  await f.getByLabel('Continuar lançando nesta fatura').check()
+  for (const width of [320, 390, 1440]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
+    if (process.env.FX_PREVIEW && width === 390) {
+      await p.setViewportSize({ width, height: 1800 })
+      await f.screenshot({ path: process.env.FX_PREVIEW })
+    }
+  }
+  await f.locator('[type=submit]').click()
+  await f.getByText('Valor total (R$)').waitFor()
+  const after = await read()
+  const inserted = after.installments.slice(-10)
+  assert.equal(inserted.filter((i) => i.historical).length, 4)
+  assert.equal(inserted[4].due_date, '2026-06-10')
+  assert.equal(inserted[4].amount, 120)
+  assert.equal(after.purchases[0].total_amount, 1200)
+  assert.equal(after.installment_friends.at(-1).amount, 120)
+  await p.reload()
+  await click('Entrar em Modo Offline (Demonstração)')
+  await p.getByTitle('Lançar Nova Compra').click()
+  await click('Histórico sem cobrança')
+  assert.ok((await p.locator('main').innerText()).includes('4/10 · 10/05/2026'))
   await tab('Início')
   const calendar = p.waitForEvent('download')
   await p.getByText(/Exportar até/).click()

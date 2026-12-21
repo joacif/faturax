@@ -48,3 +48,18 @@ test('calendário civil', () => {
   assert.equal(monthlyDate('2027-02-28', 1, 31), '2027-03-31')
   assert.equal(due('2028-02-01', 20, 31), '2028-02-29')
 })
+import { invoiceDates } from '../src/lib/finance.ts'
+test('primeiro extrato, fechamento, ajuste manual e histórico opcional', () => {
+  const plan = invoiceDates('2026-08-05', 10, 18, '', 10, '2026-12')
+  assert.equal(plan.filter((i) => i.historical).length, 4)
+  assert.deepEqual(plan[4], { due_date: '2026-12-18', historical: false })
+  assert.equal(plan[9].due_date, '2027-05-18')
+  assert.equal(invoiceDates('2026-08-10', 10, 18, '', 10, '')[0].due_date, '2026-09-18')
+  assert.equal(invoiceDates('2026-08-10', 10, 18, '2026-08', 10, '')[0].due_date, '2026-08-18')
+  assert.throws(() => invoiceDates('2026-08-20', 10, 18, '2026-08', 10, ''))
+  assert.deepEqual(
+    invoiceDates('2024-01-07', 10, 31, '', 3, '').map((i) => i.due_date),
+    ['2024-01-31', '2024-02-29', '2024-03-31'],
+  )
+  assert.equal(invoiceDates('2025-12-27', 26, 5, '', 60, '2026-03')[0].due_date, '2026-02-05')
+})

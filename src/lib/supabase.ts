@@ -52,6 +52,7 @@ export interface Purchase {
 }
 
 export interface Installment {
+  historical?: boolean
   id: string
   purchase_id: string
   installment_number: number

@@ -3,14 +3,13 @@ import { SecondFactor } from './SecondFactor'
 import { Import } from './Import'
 import { remind } from './lib/calendar'
 import React, { useState, useEffect, useMemo } from 'react'
-import { dayKey, monthlyDate, due, cents, schedule, money, Mode } from './lib/finance'
+import { dayKey, monthlyDate, invoiceDates, cents, schedule, money, Mode } from './lib/finance'
 import { loadLedger, Ledger } from './lib/supabase'
 import { initial } from './lib/demo'
 import { useRef } from 'react'
 import {
   CreditCard as CardIcon,
   Users,
-  PlusCircle,
   FileText,
   Home,
   LogOut,
@@ -80,7 +79,14 @@ export default function App() {
     installments,
     installment_friends: installmentFriends,
     receipts,
-  } = ledger
+  } = useMemo(() => {
+    const history = new Set(ledger.installments.filter((i) => i.historical).map((i) => i.id))
+    return {
+      ...ledger,
+      installments: ledger.installments.filter((i) => !i.historical),
+      installment_friends: ledger.installment_friends.filter((f) => !history.has(f.installment_id)),
+    }
+  }, [ledger])
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<Mode>('igual')
@@ -419,7 +425,10 @@ export default function App() {
   }
   const bank = (ids: string[], status: 'pending' | 'paid') =>
     mutate(
-      { ...ledger, installments: installments.map((i) => (ids.includes(i.id) ? { ...i, status } : i)) },
+      {
+        ...ledger,
+        installments: ledger.installments.map((i) => (ids.includes(i.id) ? { ...i, status } : i)),
+      },
       'bank',
       { id: ids[0], ids, status },
     )
@@ -494,47 +503,76 @@ export default function App() {
     }
   }
   const handleDeleteFriend = (id: string) => {
-    if (installmentFriends.some((f) => f.friend_id === id))
+    if (ledger.installment_friends.some((f) => f.friend_id === id))
       return triggerNotification('Pessoa com histórico protegido.', 'error')
     if (confirm('Remover esta pessoa?'))
       mutate({ ...ledger, friends: friends.filter((f) => f.id !== id) }, 'friend', { id }, () =>
         setSelectedFriendsForDivision((ids) => ids.filter((i) => i !== id)),
       )
   }
+  const [invoice, setInvoice] = useState(today.slice(0, 7))
+  const [firstMonth, setFirstMonth] = useState('')
+  const [perItem, setPerItem] = useState(false)
+  const [trackPast, setTrackPast] = useState(false)
+  const [batch, setBatch] = useState(false)
+  const [startMode, setStartMode] = useState('single')
+  const chosenCard = cards.find((c) => c.id === purchaseCard)
+  const count = purchaseIsRecurrent ? 1 : Number(purchaseInstallments)
+  const kind = purchaseIsRecurrent ? 2 : count > 1 ? 1 : 0
+  const totalCents = () => cents(purchaseAmount) * (perItem ? count : 1)
+  const resetCycle = () => {
+    setFirstMonth('')
+    setTrackPast(startMode === 'past')
+  }
   const plan = () => {
     try {
+      if (!chosenCard || !/^\d{4}-(0[1-9]|1[0-2])$/.test(invoice))
+        throw Error('Selecione o cartão e a fatura.')
+      const dates = invoiceDates(
+        purchaseDate,
+        chosenCard.closing_day,
+        chosenCard.due_day,
+        firstMonth,
+        purchaseIsRecurrent ? 60 : count,
+        trackPast ? '' : invoice > today.slice(0, 7) ? today.slice(0, 7) : invoice,
+      )
       return schedule(
-        cents(purchaseAmount),
+        totalCents(),
         purchaseIsRecurrent ? 1 : Number(purchaseInstallments),
         purchaseIsRecurrent,
         selectedFriendsForDivision,
         mode,
         inputs,
-      )
+      ).map((row, i) => ({ ...row, ...dates[i] }))
     } catch (e) {
       return (e as Error).message
     }
   }
   const preview = plan()
+  const currentIndex =
+    typeof preview === 'string' ? -1 : preview.findIndex((i) => i.due_date.startsWith(invoice))
+  const archived = typeof preview === 'string' ? 0 : preview.filter((r) => r.historical).length
+  const earlier =
+    typeof preview === 'string' ? 0 : preview.filter((r) => r.due_date.slice(0, 7) < invoice).length
   const handleAddPurchase = async (e: React.FormEvent) => {
     e.preventDefault()
     const card = cards.find((c) => c.id === purchaseCard)
-    if (!card || !purchaseDesc.trim() || typeof preview === 'string')
+    if (!card || typeof preview === 'string')
       return triggerNotification('Confira os campos da compra.', 'error')
     if (selectedFriendsForDivision.some((id) => id !== 'user' && !friends.some((f) => f.id === id)))
       return triggerNotification('Atualize os participantes.', 'error')
     try {
-      const first = due(purchaseDate, card.closing_day, card.due_day)
-      const items = preview.map((row, i) => ({
+      const items = preview.map((row) => ({
         amount: row.amount,
-        due_date: monthlyDate(first, i, card.due_day),
+        due_date: row.due_date,
+        historical: row.historical,
         shares: row.parts
           .filter((p) => p.id !== 'user' && p.amount > 0)
           .map((p) => ({ friend_id: p.id, amount: p.amount / 100 })),
       }))
       const purchase = {
-        description: purchaseDesc.trim(),
-        total_amount: cents(purchaseAmount) / 100,
+        description: purchaseDesc.trim() || 'Compra · ' + card.name,
+        total_amount: totalCents() / 100,
         card_id: card.id,
         installments_count: items.length,
         purchase_date: purchaseDate,
@@ -550,6 +588,7 @@ export default function App() {
         installment_number: i + 1,
         amount: row.amount,
         due_date: row.due_date,
+        historical: row.historical,
         status: 'pending' as const,
       }))
       const shares = items.flatMap((row, i) =>
@@ -564,8 +603,8 @@ export default function App() {
         {
           ...ledger,
           purchases: [{ ...purchase, id, user_id: 'guest' }, ...purchases],
-          installments: [...installments, ...inst],
-          installment_friends: [...installmentFriends, ...shares],
+          installments: [...ledger.installments, ...inst],
+          installment_friends: [...ledger.installment_friends, ...shares],
         },
         'purchase',
         { ...purchase, id, items },
@@ -573,14 +612,17 @@ export default function App() {
           request.current.body = ''
           setMode('igual')
           setInputs({})
-          setPurchaseDate(dayKey())
+          resetCycle()
+          setPerItem(false)
+          if (!batch) setPurchaseDate(dayKey())
           setPurchaseDesc('')
           setPurchaseAmount('')
           setPurchaseInstallments('1')
           setSelectedFriendsForDivision([])
           setPurchaseCategory('Geral')
           setPurchaseIsRecurrent(false)
-          setActiveTab('home') // Redireciona para o início
+          if (!batch) setActiveTab('home')
+          else document.getElementById('fxAmount')?.focus()
         },
       )
     } catch {
@@ -588,7 +630,7 @@ export default function App() {
     }
   }
   const remove = (id: string, end: boolean) => {
-    const targets = installments.filter(
+    const targets = ledger.installments.filter(
       (i) => i.purchase_id === id && (!end || i.due_date.slice(0, 7) > today.slice(0, 7)),
     )
     const protectedItem = (i: (typeof installments)[number]) =>
@@ -613,8 +655,8 @@ export default function App() {
         purchases: end
           ? purchases.map((p) => (p.id === id ? { ...p, ended_on: today } : p))
           : purchases.filter((p) => p.id !== id),
-        installments: installments.filter((i) => !ids.has(i.id)),
-        installment_friends: installmentFriends.filter((f) => !ids.has(f.installment_id)),
+        installments: ledger.installments.filter((i) => !ids.has(i.id)),
+        installment_friends: ledger.installment_friends.filter((f) => !ids.has(f.installment_id)),
       },
       end ? 'end' : 'remove',
       { id },
@@ -643,7 +685,7 @@ export default function App() {
         {
           ...ledger,
           receipts: [...receipts, receipt],
-          installment_friends: installmentFriends.map((f) =>
+          installment_friends: ledger.installment_friends.map((f) =>
             f.id === id ? { ...f, received: amount, status: amount === f.amount ? 'paid' : 'pending' } : f,
           ),
         },
@@ -2625,12 +2667,13 @@ export default function App() {
               <div className="space-y-6 animate-slide-up responsive purchase-grid">
                 <div>
                   <h2 className="text-2xl font-bold text-white tracking-tight">Nova Compra</h2>
-                  <p className="text-textMuted text-xs">
-                    Adicione uma despesa e divida as parcelas com amigos
-                  </p>
+                  <p className="text-textMuted text-xs">Escolha a fatura e confira quem paga cada parcela.</p>
                   <Import
                     purchases={purchases}
                     select={(r) => {
+                      resetCycle()
+                      setPerItem(false)
+                      setInputs({})
                       setPurchaseDesc(r.description)
                       setPurchaseDate(r.date)
                       setPurchaseAmount(String(r.amount / 100))
@@ -2657,63 +2700,66 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <form
-                    onSubmit={handleAddPurchase}
-                    className="bg-card border border-border p-5 rounded-2xl space-y-4"
-                  >
-                    <div>
-                      <label
-                        htmlFor="DescriodoLanamento"
-                        className="block text-[11px] text-textMuted font-medium mb-1"
-                      >
-                        Descrição do Lançamento
-                      </label>
-                      <input
-                        id="DescriodoLanamento"
-                        type="text"
-                        maxLength={200}
-                        value={purchaseDesc}
-                        onChange={(e) => setPurchaseDesc(e.target.value)}
-                        placeholder="Ex: Compra do Supermercado, Monitor LG"
-                        className="w-full bg-background border border-border focus:border-accent/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none transition-all"
-                        required
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="ValorTotalR"
-                          className="block text-[11px] text-textMuted font-medium mb-1"
-                        >
-                          Valor Total (R$)
-                        </label>
-                        <input
-                          id="ValorTotalR"
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          max="9999999999.99"
-                          value={purchaseAmount}
-                          onChange={(e) => setPurchaseAmount(e.target.value)}
-                          placeholder="0,00"
-                          className="w-full bg-background border border-border focus:border-accent/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none transition-all"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="CartodeCrdito"
-                          className="block text-[11px] text-textMuted font-medium mb-1"
-                        >
-                          Cartão de Crédito
-                        </label>
+                  <form onSubmit={handleAddPurchase} className="carbon-entry">
+                    {(!purchases.length || startMode !== 'single') && (
+                      <label>
+                        Como deseja começar?
                         <select
-                          id="CartodeCrdito"
+                          value={startMode}
+                          onChange={(e) => {
+                            const preset = e.target.value
+                            setStartMode(preset)
+                            setBatch(preset !== 'single')
+                            setTrackPast(preset === 'past')
+                          }}
+                        >
+                          <option value="single">Começar do zero</option>
+                          <option value="batch">Cadastrar minha fatura atual</option>
+                          <option value="past">Incluir pendências antigas</option>
+                        </select>
+                        {startMode === 'past' && (
+                          <p>As anteriores entram como pendentes. Confira o calendário antes de salvar.</p>
+                        )}
+                      </label>
+                    )}
+                    <label className="fxdate">
+                      Fatura em conferência
+                      <input
+                        type="month"
+                        required
+                        min="1900-01"
+                        max="9899-12"
+                        value={invoice}
+                        onChange={(e) => {
+                          setInvoice(e.target.value)
+                          setTrackPast(startMode === 'past')
+                        }}
+                      />
+                      <span aria-hidden="true">{invoice.split('-').reverse().join('/') || 'Selecionar'}</span>
+                    </label>
+                    <label>
+                      {kind === 2 ? 'Valor mensal' : perItem ? 'Valor por parcela' : 'Valor total'} (R$)
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        inputMode="decimal"
+                        id="fxAmount"
+                        required
+                        placeholder="0,00"
+                        value={purchaseAmount}
+                        onChange={(e) => setPurchaseAmount(e.target.value)}
+                      />
+                    </label>
+                    <div className="fxpair">
+                      <label>
+                        Cartão
+                        <select
                           value={purchaseCard}
-                          onChange={(e) => setPurchaseCard(e.target.value)}
-                          className="w-full bg-background border border-border focus:border-accent/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none transition-all"
-                          required
+                          onChange={(e) => {
+                            setPurchaseCard(e.target.value)
+                            resetCycle()
+                          }}
                         >
                           {cards.map((c) => (
                             <option key={c.id} value={c.id}>
@@ -2721,177 +2767,151 @@ export default function App() {
                             </option>
                           ))}
                         </select>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        id="purchaseIsRecurrent"
-                        checked={purchaseIsRecurrent}
-                        onChange={(e) => setPurchaseIsRecurrent(e.target.checked)}
-                        className="w-4 h-4 text-accent border-border rounded focus:ring-accent bg-background"
-                      />
-                      <label
-                        htmlFor="purchaseIsRecurrent"
-                        className="text-xs text-slate-200 cursor-pointer select-none font-medium"
-                      >
-                        Compra Recorrente (Mensalidade / Assinatura)
+                      </label>
+                      <label className="fxdate">
+                        {kind === 2 ? 'Primeira cobrança' : 'Data da compra'}
+                        <input
+                          type="date"
+                          required
+                          value={purchaseDate}
+                          onChange={(e) => {
+                            setPurchaseDate(e.target.value)
+                            resetCycle()
+                          }}
+                        />
+                        <span aria-hidden="true">
+                          {purchaseDate.split('-').reverse().join('/') || 'Selecionar'}
+                        </span>
                       </label>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      {!purchaseIsRecurrent ? (
-                        <div>
-                          <label
-                            htmlFor="NmerodeParcelas"
-                            className="block text-[11px] text-textMuted font-medium mb-1"
-                          >
-                            Número de Parcelas
-                          </label>
-                          <select
-                            id="NmerodeParcelas"
-                            value={purchaseInstallments}
-                            onChange={(e) => setPurchaseInstallments(e.target.value)}
-                            className="w-full bg-background border border-border focus:border-accent/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none transition-all"
-                          >
-                            {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
-                              <option key={n} value={n}>
-                                {n}x
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        <div>
-                          <label className="block text-[11px] text-textMuted font-medium mb-1">
-                            Número de Parcelas
-                          </label>
-                          <div className="w-full bg-zinc-900 border border-border rounded-xl px-3 py-2 text-xs text-accent font-semibold flex items-center h-[34px]">
-                            Mensal
-                          </div>
-                        </div>
-                      )}
-                      <div>
-                        <label
-                          htmlFor="Categoria"
-                          className="block text-[11px] text-textMuted font-medium mb-1"
+                    <div className="fxmodes">
+                      {['À vista', 'Parcelada', 'Assinatura'].map((t, i) => (
+                        <button
+                          key={t}
+                          type="button"
+                          aria-pressed={kind === i}
+                          onClick={() => {
+                            if (kind === i) return
+                            setPerItem(false)
+                            resetCycle()
+                            setPurchaseIsRecurrent(i === 2)
+                            setPurchaseInstallments(i === 1 ? '2' : '1')
+                          }}
                         >
-                          Categoria
-                        </label>
-                        <select
-                          id="Categoria"
-                          value={purchaseCategory}
-                          onChange={(e) => setPurchaseCategory(e.target.value)}
-                          className="w-full bg-background border border-border focus:border-accent/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none transition-all"
-                        >
-                          {CATEGORIES.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                          {t}
+                        </button>
+                      ))}
                     </div>
-
-                    <div>
-                      <label
-                        htmlFor="DatadaCompra"
-                        className="block text-[11px] text-textMuted font-medium mb-1"
-                      >
-                        Data da Compra
-                      </label>
-                      <input
-                        id="DatadaCompra"
-                        type="date"
-                        value={purchaseDate}
-                        onChange={(e) => setPurchaseDate(e.target.value)}
-                        className="w-full bg-background border border-border focus:border-accent/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none transition-all"
-                        required
-                      />
-                    </div>
-
-                    {/* DIVIDIR COM AMIGOS */}
-                    <div className="border-t border-border pt-4 mt-2">
-                      <span className="block text-xs font-bold text-white mb-2 flex items-center gap-1">
-                        <Users className="w-4 h-4 text-accent" />
-                        Dividir Despesa com Amigos (Opcional)
-                      </span>
-                      {friends.length === 0 ? (
-                        <p className="text-[11px] text-textMuted bg-zinc-900/40 p-3 rounded-lg border border-border">
-                          Nenhum amigo cadastrado. Cadastre pessoas na aba <strong>Amigos</strong> para
-                          habilitar o rateio.
-                        </p>
-                      ) : (
-                        <div className="bg-zinc-950 border border-border rounded-xl p-3 max-h-40 overflow-y-auto space-y-2">
-                          <p className="text-[11px] text-textMuted pb-1 border-b border-border">
-                            O valor total (e cada parcela) será dividido igualmente entre as pessoas marcadas
-                            abaixo:
-                          </p>
-
-                          {/* Opção fixa para "Você" (o dono) */}
-                          <label
-                            className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${
-                              selectedFriendsForDivision.includes('user')
-                                ? 'bg-accent/10 border border-accent/20'
-                                : 'hover:bg-zinc-900 border border-transparent'
-                            }`}
-                          >
-                            <span className="text-xs font-medium text-white">Você (Dono do Cartão)</span>
-                            <input
-                              type="checkbox"
-                              checked={selectedFriendsForDivision.includes('user')}
-                              onChange={() => {
-                                if (selectedFriendsForDivision.includes('user')) {
-                                  setSelectedFriendsForDivision(
-                                    selectedFriendsForDivision.filter((id) => id !== 'user'),
-                                  )
-                                } else {
-                                  setSelectedFriendsForDivision([...selectedFriendsForDivision, 'user'])
-                                }
+                    {kind === 1 && (
+                      <>
+                        <div className="fxpair">
+                          <label>
+                            Parcelas
+                            <select
+                              value={purchaseInstallments}
+                              onChange={(e) => {
+                                setPurchaseInstallments(e.target.value)
+                                resetCycle()
                               }}
-                              className="w-4 h-4 text-accent border-border rounded focus:ring-accent bg-background"
-                            />
+                            >
+                              {Array.from({ length: 23 }, (_, i) => (
+                                <option value={i + 2} key={i}>
+                                  {i + 2}×
+                                </option>
+                              ))}
+                            </select>
                           </label>
-
-                          {/* Amigos cadastrados */}
-                          {friends.map((friend) => {
-                            const isSelected = selectedFriendsForDivision.includes(friend.id)
-                            return (
-                              <label
-                                key={friend.id}
-                                className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${
-                                  isSelected
-                                    ? 'bg-accent/10 border border-accent/20'
-                                    : 'hover:bg-zinc-900 border border-transparent'
-                                }`}
-                              >
-                                <span className="text-xs font-medium text-white">{friend.name}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => {
-                                    if (isSelected) {
-                                      setSelectedFriendsForDivision(
-                                        selectedFriendsForDivision.filter((id) => id !== friend.id),
-                                      )
-                                    } else {
-                                      setSelectedFriendsForDivision([
-                                        ...selectedFriendsForDivision,
-                                        friend.id,
-                                      ])
-                                    }
-                                  }}
-                                  className="w-4 h-4 text-accent border-border rounded focus:ring-accent bg-background"
-                                />
-                              </label>
-                            )
-                          })}
+                          <label>
+                            Nesta fatura
+                            <select
+                              disabled={!invoice}
+                              value={currentIndex + 1}
+                              onChange={(e) =>
+                                setFirstMonth(
+                                  +e.target.value
+                                    ? monthlyDate(invoice, 1 - Number(e.target.value), 1).slice(0, 7)
+                                    : '',
+                                )
+                              }
+                            >
+                              <option value="0">Automático</option>
+                              {Array.from({ length: count }, (_, i) => (
+                                <option value={i + 1} key={i}>
+                                  {i + 1} de {count}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
                         </div>
-                      )}
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={perItem}
+                            onChange={(e) => setPerItem(e.target.checked)}
+                          />{' '}
+                          Digitei o valor de uma parcela fixa
+                        </label>
+                        {perItem && (
+                          <p>
+                            O total será o valor informado × {count}. Se houver centavos diferentes, use o
+                            total da compra.
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {kind === 2 && <p>Mensal · projeção de 60 cobranças desde a primeira.</p>}
+                    {chosenCard && (
+                      <p>
+                        Fecha dia {chosenCard.closing_day} · Vence dia {chosenCard.due_day}
+                      </p>
+                    )}
+                    <b>Quem paga?</b>
+                    <div className="fxpeople">
+                      {[{ id: 'user', name: 'Eu' }, ...friends].map(({ id, name }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={selectedFriendsForDivision.includes(id)}
+                          onClick={() => {
+                            setMode('igual')
+                            setInputs({})
+                            setSelectedFriendsForDivision((ids) =>
+                              ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+                            )
+                          }}
+                        >
+                          {name}
+                        </button>
+                      ))}
                     </div>
-
-                    {selectedFriendsForDivision.length > 0 && (
+                    <p>
+                      {!selectedFriendsForDivision.length
+                        ? 'Por padrão, só você paga. Selecione uma pessoa para atribuir 100% a ela.'
+                        : selectedFriendsForDivision
+                            .map((id) => (id === 'user' ? 'Você' : friends.find((f) => f.id === id)?.name))
+                            .join(' + ')}
+                    </p>
+                    <input
+                      type="text"
+                      aria-label="Descrição"
+                      placeholder="Descrição (opcional)"
+                      maxLength={200}
+                      value={purchaseDesc}
+                      onChange={(e) => setPurchaseDesc(e.target.value)}
+                    />
+                    <details>
+                      <summary>Categoria · {purchaseCategory}</summary>
+                      <select
+                        aria-label="Categoria"
+                        value={purchaseCategory}
+                        onChange={(e) => setPurchaseCategory(e.target.value)}
+                      >
+                        {CATEGORIES.map((cat) => (
+                          <option key={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </details>
+                    {selectedFriendsForDivision.length > 1 && (
                       <div className="space-y-3">
                         <label>
                           Tipo de rateio{' '}
@@ -2922,39 +2942,106 @@ export default function App() {
                           ))}
                       </div>
                     )}
+                    <details open={!!firstMonth}>
+                      <summary>Conferir com o banco</summary>
+                      <label className="fxdate">
+                        Fatura da primeira cobrança
+                        <input
+                          type="month"
+                          min="1900-01"
+                          max="9899-12"
+                          value={firstMonth}
+                          onChange={(e) => setFirstMonth(e.target.value)}
+                        />
+                        <span aria-hidden="true">
+                          {firstMonth.split('-').reverse().join('/') || 'Selecionar'}
+                        </span>
+                      </label>
+                      <button type="button" onClick={() => setFirstMonth('')}>
+                        Usar cálculo automático
+                      </button>
+                      <p>Compras no fechamento entram no ciclo seguinte. Confira seu extrato.</p>
+                    </details>
                     {purchaseAmount && (
-                      <div className="text-sm" aria-live="polite">
+                      <div aria-live="polite" className="fxplan">
                         {typeof preview === 'string' ? (
                           preview
                         ) : (
                           <>
+                            <b>
+                              {invoice.split('-').reverse().join('/')} ·{' '}
+                              {money(Math.round((preview[currentIndex]?.amount ?? 0) * 100))}
+                            </b>
                             <p>
-                              {purchaseIsRecurrent ? 'Mensalidade por até 60 meses' : 'Parcelas'} ·{' '}
-                              {purchaseIsRecurrent
-                                ? money(cents(purchaseAmount))
-                                : preview.map((r) => money(Math.round(r.amount * 100))).join(' + ')}
+                              {currentIndex < 0
+                                ? 'Fora da fatura selecionada'
+                                : kind === 2
+                                  ? 'Mensalidade'
+                                  : currentIndex + 1 + ' de ' + preview.length}{' '}
+                              · {earlier} anteriores · {preview.length - earlier - Number(currentIndex >= 0)}{' '}
+                              futuras
                             </p>
-                            {preview[0].parts.map((part) => (
+                            {preview[currentIndex]?.parts.map((part) => (
                               <p key={part.id}>
-                                {part.id === 'user' ? 'Você' : friends.find((f) => f.id === part.id)?.name} ·{' '}
-                                {money(
-                                  (purchaseIsRecurrent ? preview.slice(0, 1) : preview).reduce(
-                                    (a, r) => a + r.parts.find((p) => p.id === part.id)!.amount,
-                                    0,
-                                  ),
-                                )}
+                                {part.id === 'user'
+                                  ? 'Sua parte'
+                                  : friends.find((f) => f.id === part.id)?.name}{' '}
+                                · {money(part.amount)}
                               </p>
                             ))}
+                            {(archived > 0 || (trackPast && earlier > 0)) && (
+                              <>
+                                <p>
+                                  {trackPast
+                                    ? 'Parcelas anteriores serão cobradas como pendentes.'
+                                    : 'Anteriores ao mês de referência ficam no histórico. O mês atual e os futuros continuam ativos.'}
+                                </p>
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={trackPast}
+                                    onChange={(e) => setTrackPast(e.target.checked)}
+                                  />{' '}
+                                  Incluir anteriores como pendentes
+                                </label>
+                              </>
+                            )}
+                            <details>
+                              <summary>
+                                Calendário completo · {kind === 2 ? 'mensal ' : 'total '}
+                                {money(totalCents())}
+                              </summary>
+                              <div className="max-h-64 overflow-auto">
+                                {preview.map((r, i) => (
+                                  <p key={i}>
+                                    {i + 1} · {r.due_date.split('-').reverse().join('/')} ·{' '}
+                                    {money(Math.round(r.amount * 100))}{' '}
+                                    {r.historical
+                                      ? '· Histórico'
+                                      : i === currentIndex
+                                        ? '· Nesta fatura'
+                                        : ''}
+                                  </p>
+                                ))}
+                              </div>
+                            </details>
                           </>
                         )}
                       </div>
                     )}
-                    <button
-                      type="submit"
-                      className="w-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold py-3 rounded-xl transition-all shadow-md shadow-accent/20 flex items-center justify-center gap-1"
-                    >
-                      <PlusCircle className="w-4 h-4" />
-                      Registrar Compra e Parcelas
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={batch}
+                        onChange={(e) => {
+                          setBatch(e.target.checked)
+                          if (!e.target.checked) setStartMode('single')
+                        }}
+                      />{' '}
+                      Continuar lançando nesta fatura
+                    </label>
+                    <button type="submit" disabled={typeof preview === 'string' || busy}>
+                      {batch ? 'Salvar e lançar outra' : 'Salvar compra'}
                     </button>
                   </form>
                 )}
@@ -2987,6 +3074,21 @@ export default function App() {
                           >
                             <div>
                               <span className="text-xs font-bold text-white block">{p.description}</span>
+                              {ledger.installments.some((i) => i.purchase_id === p.id && i.historical) && (
+                                <details className="text-xs text-textMuted">
+                                  <summary>Histórico sem cobrança</summary>
+                                  {ledger.installments
+                                    .filter((i) => i.purchase_id === p.id && i.historical)
+                                    .sort((a, b) => a.installment_number - b.installment_number)
+                                    .map((i) => (
+                                      <p key={i.id}>
+                                        {i.installment_number}/{p.installments_count} ·{' '}
+                                        {i.due_date.split('-').reverse().join('/')} ·{' '}
+                                        {money(Math.round(i.amount * 100))}
+                                      </p>
+                                    ))}
+                                </details>
+                              )}
                               <span className="text-[11px] text-textMuted flex items-center gap-2">
                                 <span>
                                   {new Date(p.purchase_date + 'T12:00:00').toLocaleDateString('pt-BR')}
@@ -3326,7 +3428,7 @@ export default function App() {
 
             {activeTab === 'reports' && (
               <Forecast
-                ledger={ledger}
+                ledger={{ ...ledger, installments, installment_friends: installmentFriends }}
                 card={selectedReportCardId}
                 month={selectedMonth}
                 year={selectedYear}
