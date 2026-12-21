@@ -39,10 +39,15 @@ try {
   await p.locator('fieldset:enabled').waitFor()
   for (const width of [320, 390, 768, 1440]) {
     await p.setViewportSize({ width, height: 900 })
+    const nav = await p.locator('nav').boundingBox()
+    assert(width < 1024 ? nav.y + nav.height === 900 : nav.y < 100)
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
   }
   await audit()
   await p.setViewportSize({ width: 390, height: 844 })
+  await p.getByLabel('Ocultar valores').click()
+  assert.equal((await p.locator('main').innerText()).includes('R$'), false)
+  await p.getByLabel('Mostrar valores').click()
   await tab('Cartões')
   await click('Novo Cartão')
   await audit()
@@ -58,13 +63,18 @@ try {
   await tab('Amigos')
   await click('Carlos')
   await audit()
-  await p.getByTitle('Lançar Nova Compra').click()
+  await p.getByText(/Nova compra para esta pessoa/).click()
+  assert.equal(
+    await p.locator('main form').getByText('Carlos', { exact: true }).first().getAttribute('aria-pressed'),
+    'true',
+  )
+  await p.locator('.fxpeople').getByText('Carlos').click()
   const f = p.locator('main form')
   assert.equal(await f.locator('[type=date]').inputValue(), '2026-06-01')
   await f.locator('[type=text]').fill('Streaming')
   await f.locator('[type=number]').fill('60')
   await click('Assinatura')
-  await f.getByText('Carlos', { exact: true }).click()
+  await f.locator('.fxpeople').getByText('Carlos', { exact: true }).click()
   await f.getByText('Mariana', { exact: true }).click()
   await audit()
   await f.locator('[type=submit]').click()
@@ -91,7 +101,7 @@ try {
   await f.getByText('Parcelada', { exact: true }).click()
   await f.getByRole('combobox', { name: 'Parcelas' }).selectOption('10')
   await f.getByLabel('Digitei o valor de uma parcela fixa').check()
-  await f.getByText('Carlos', { exact: true }).click()
+  await f.locator('.fxpeople').getByText('Carlos', { exact: true }).click()
   assert.equal(await f.getByRole('combobox', { name: 'Nesta fatura' }).inputValue(), '5')
   await f.getByLabel('Continuar lançando nesta fatura').check()
   for (const width of [320, 390, 1440]) {

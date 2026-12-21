@@ -511,3 +511,14 @@ button.bg-accent,
     padding: 30px;
   }
 }
+@media (max-width: 475px) {
+  .fx-shell main fieldset > div:has(> select[aria-label='Mês']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 72px;
+    gap: 4px;
+  }
+  .fx-shell main select[aria-label] {
+    padding-inline: 3px;
+    font-size: 13px !important;
+  }
+}
