@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { createRequire } from 'node:module'
-import { existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
@@ -62,6 +62,16 @@ try {
   await audit()
   await tab('Amigos')
   await click('Carlos')
+  await p.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }))
+  const png = p.waitForEvent('download', { timeout: 12000 })
+  await p.getByTitle('Compartilhar fatura').first().click()
+  assert.equal((await png).suggestedFilename(), 'FaturaX.png')
+  assert.equal(
+    readFileSync(await (await png).path())
+      .subarray(0, 8)
+      .toString('hex'),
+    '89504e470d0a1a0a',
+  )
   await audit()
   await p.getByText(/Nova compra para esta pessoa/).click()
   assert.equal(
@@ -88,6 +98,12 @@ try {
   assert.ok((await p.locator('main').innerText()).includes('Streaming'))
   await p.getByTitle('Lançar Nova Compra').click()
   await click('Importar CSV')
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'erro.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('data;descricao;valor\n2026-02-30;Mercado;20'),
+  })
+  await p.getByText(/Confira o formato/).waitFor()
   await p.locator('input[type=file]').setInputFiles({
     name: 'amostra.csv',
     mimeType: 'text/csv',
@@ -126,10 +142,27 @@ try {
   await p.getByTitle('Lançar Nova Compra').click()
   await click('Histórico sem cobrança')
   assert.ok((await p.locator('main').innerText()).includes('4/10 · 10/05/2026'))
+  await p.getByTitle('Desativar Recorrência').first().click()
+  const ended = await read()
+  const streaming = ended.purchases.find((r) => r.description === 'Streaming')
+  assert.equal(streaming.ended_on, '2026-06-01')
+  assert.equal(ended.installments.filter((i) => i.purchase_id === streaming.id).length, 1)
+  await tab('Relatórios')
+  await click('Projeção de faturas em aberto')
+  assert.equal(
+    await p.locator('details').filter({ hasText: 'Projeção de faturas em aberto' }).locator('p.flex').count(),
+    12,
+  )
   await tab('Início')
   const calendar = p.waitForEvent('download')
   await p.getByText(/Exportar até/).click()
   assert.equal((await calendar).suggestedFilename(), 'FaturaX.ics')
+  const ics = readFileSync(await (await calendar).path(), 'utf8')
+  assert.match(ics, /BEGIN:VEVENT/)
+  assert.doesNotMatch(ics, /Carlos|Streaming|R\$/)
+  const json = p.waitForEvent('download')
+  await click('Exportar')
+  assert.deepEqual(JSON.parse(readFileSync(await (await json).path(), 'utf8')), await read())
   await p.evaluate(() =>
     localStorage.setItem(
       'fx_ledger_v2',
@@ -159,6 +192,26 @@ try {
   await f.locator('[type=submit]').click()
   await p.waitForFunction(() => JSON.parse(localStorage.fx_ledger_v2).purchases.length === 1)
   assert.equal((await read()).installment_friends[0].amount, 39.9)
+  await tab('Cartões')
+  await p.getByTitle('Editar Cartão').click()
+  await p.locator('#NomedoCartoexNubankVisa').fill('Titânio')
+  await click('Salvar Alterações')
+  assert.equal((await read()).cards[0].name, 'Titânio')
+  await p.getByTitle('Excluir Cartão').click()
+  assert.equal((await read()).cards.length, 1)
+  await tab('Amigos')
+  await p.getByTitle('Remover Amigo').click()
+  assert.equal((await read()).friends.length, 1)
+  await p.getByTitle('Lançar Nova Compra').click()
+  await p.getByTitle('Remover Compra').click()
+  assert.equal((await read()).installments.length, 0)
+  assert.equal((await read()).installment_friends.length, 0)
+  await tab('Amigos')
+  await p.getByTitle('Remover Amigo').click()
+  assert.equal((await read()).friends.length, 0)
+  await tab('Cartões')
+  await p.getByTitle('Excluir Cartão').click()
+  assert.equal((await read()).cards.length, 0)
   assert.deepEqual(errors, [])
   console.log('Fluxos do navegador concluídos')
 } finally {

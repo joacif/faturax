@@ -47,6 +47,8 @@ try {
         },
       })
     if (r.request().method() === 'OPTIONS') return reply({})
+    if (u.pathname === '/auth/v1/recover') return reply({})
+    if (u.pathname === '/auth/v1/signup') return reply(user)
     if (u.pathname === '/auth/v1/token') {
       const payload = Buffer.from(
         JSON.stringify({ aal: 'aal1', sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 }),
@@ -72,6 +74,13 @@ try {
   await p.goto('https://app.invalid/')
   await p.evaluate(() => (localStorage.fx_cards_guest = '[]'))
   await p.locator('[type=email]').fill(user.email)
+  await p.getByText('Esqueci a senha').click()
+  await p.getByText(/Confira o e-mail de recuperação/).waitFor()
+  await p.getByText(/Cadastre-se/).click()
+  await p.locator('[type=password]').fill('Local-apenas!123')
+  await p.locator('form [type=submit]').click()
+  await p.getByText(/Confirme o e-mail se necessário/).waitFor()
+  await p.getByText(/Faça Login/).click()
   await p.locator('[type=password]').fill('local-apenas')
   await p.locator('form [type=submit]').click()
   await p.getByRole('alert').waitFor()
