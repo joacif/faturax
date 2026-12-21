@@ -14,6 +14,9 @@ test('migração, isolamento, atomicidade, repetição e reversão', async (t) =
     "create role authenticated;create role anon;create schema auth;create table auth.mfa_factors(user_id uuid,status text);create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('aal',current_setting('test.aal',true)) $$;grant usage on schema auth to authenticated;create function auth.uid() returns uuid language sql stable as $$ select current_setting('test.uid',true)::uuid $$;",
   )
   await db.exec(readFileSync('schema.sql', 'utf8'))
+  await db.exec(
+    'alter table cards alter column user_id drop default; alter table friends alter column user_id drop default',
+  )
   const check = await one(readFileSync('supabase/checks/before_ledger.sql', 'utf8'))
   assert.ok(Object.values(check).every((n) => Number(n) === 0))
   for (const file of readdirSync('supabase/migrations').sort())

@@ -1,6 +1,8 @@
 -- Aplicar após schema.sql em uma base nova, ou após conciliar o esquema legado.
 -- Qualquer inconsistência em vínculos ou duplicatas interrompe a migração.
 begin;
+alter table public.cards alter column user_id set default auth.uid();
+alter table public.friends alter column user_id set default auth.uid();
 alter table public.cards add unique(user_id,id), add check ("limit">0 and length(trim(name)) between 1 and 100) not valid;
 alter table public.friends add unique(user_id,id), add check (length(trim(name)) between 1 and 100) not valid;
 alter table public.purchases add column if not exists is_recurrent boolean;
@@ -29,6 +31,10 @@ create table public.receipts(
 create index on public.receipts(user_id,share_id);
 alter table public.receipts enable row level security;
 create policy own_receipts on public.receipts for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists "Usuários podem gerenciar parcelas" on public.installments;
+drop policy if exists "Usuários podem gerenciar rateios" on public.installment_friends;
+create policy own_installments_read on public.installments for select to authenticated using (user_id=(select auth.uid()));
+create policy own_shares_read on public.installment_friends for select to authenticated using (user_id=(select auth.uid()));
 create schema if not exists fx_private;
 revoke all on schema fx_private from public, anon;
 grant usage on schema fx_private to authenticated;
