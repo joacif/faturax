@@ -110,6 +110,9 @@ export default function App() {
   // Navegação
   const [activeTab, setActiveTab] = useState<'home' | 'cards' | 'friends' | 'purchases' | 'reports'>('home')
 
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [activeTab])
   // Reseta seleção de cartão ao mudar de aba
   useEffect(() => {
     if (activeTab !== 'cards') {
@@ -1196,10 +1199,10 @@ export default function App() {
         <div className="w-full max-w-md bg-card border border-border rounded-3xl p-8 shadow-premium relative overflow-hidden">
           {/* Luz de fundo decorativa */}
           <div className="absolute -top-40 -right-40 w-80 height-80 bg-accent opacity-20 rounded-full blur-3xl"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 height-80 bg-indigo-500 opacity-10 rounded-full blur-3xl"></div>
+          <div className="absolute -bottom-40 -left-40 w-80 height-80 bg-accent opacity-10 rounded-full blur-3xl"></div>
 
           <div className="flex flex-col items-center mb-8 relative z-10">
-            <div className="w-16 h-16 bg-gradient-to-tr from-accent to-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4">
+            <div className="w-16 h-16 bg-gradient-to-tr from-accent to-amber-200 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4">
               <CardIcon className="w-9 h-9 text-white stroke-[2]" />
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight text-white font-sans">
@@ -1340,9 +1343,8 @@ export default function App() {
     )
   // --- APP PRINCIPAL ---
   return (
-    <div className="min-h-screen bg-neutral-950 flex justify-center text-slate-100 font-sans pb-24">
-      {/* Container Responsivo simulando tela de smartphone premium centralizado */}
-      <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl bg-background min-h-screen flex flex-col relative border-x border-border shadow-2xl">
+    <div className="min-h-screen bg-background text-slate-100 font-sans">
+      <div className="fx-shell">
         {/* Banner de Modo Convidado */}
         {isGuest && (
           <div className="bg-gradient-to-r from-yellow-600/30 to-amber-700/20 border-b border-yellow-500/20 py-1.5 px-4 text-center text-[11px] text-yellow-300 font-medium tracking-wide flex justify-center items-center gap-1">
@@ -1353,7 +1355,10 @@ export default function App() {
 
         {/* TOP BAR */}
         <header className="px-6 py-4 flex items-center justify-between border-b border-border bg-card/40 sticky top-0 z-40 backdrop-blur-md">
-          <div className="flex items-center gap-2">
+          <div className="brand flex items-center gap-2">
+            <svg width="30" height="28" viewBox="0 0 36 32" fill="#e6c892" aria-hidden="true">
+              <path d="M1 4h22l-4 6H1zm0 10h15l-4 6H1zm24-10h8l-8 12 8 12h-8l-4-6-4 6H9z" />
+            </svg>
             <span className="font-extrabold text-lg tracking-tight text-white">
               Fatura<span className="text-accent">X</span>
             </span>
@@ -1361,11 +1366,67 @@ export default function App() {
               <span className="w-3.5 h-3.5 border-2 border-accent/30 border-t-accent rounded-full animate-spin ml-1.5" />
             )}
           </div>
+          <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-3xl lg:max-w-6xl bottom-nav-blur h-20 px-4 flex items-center justify-around z-40">
+            <button
+              aria-current={activeTab === 'home' ? 'page' : undefined}
+              onClick={() => setActiveTab('home')}
+              className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
+                activeTab === 'home' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
+              }`}
+            >
+              <Home className="w-5.5 h-5.5 stroke-[2]" />
+              <span className="text-[11px] font-bold">Início</span>
+            </button>
+
+            <button
+              aria-current={activeTab === 'cards' ? 'page' : undefined}
+              onClick={() => setActiveTab('cards')}
+              className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
+                activeTab === 'cards' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
+              }`}
+            >
+              <CardIcon className="w-5.5 h-5.5 stroke-[2]" />
+              <span className="text-[11px] font-bold">Cartões</span>
+            </button>
+
+            {/* Botão de Adição Rápida centralizado */}
+            <button
+              aria-current={activeTab === 'purchases' ? 'page' : undefined}
+              onClick={() => setActiveTab('purchases')}
+              className={`flex flex-col items-center justify-center w-12 h-12 rounded-full bg-gradient-to-tr from-accent to-indigo-700 text-white shadow-lg shadow-accent/20 hover:scale-105 transition-all -translate-y-2 border border-white/10`}
+              title="Lançar Nova Compra"
+            >
+              <Plus className="w-6 h-6 stroke-[2.5]" />
+              <span>Nova compra</span>
+            </button>
+
+            <button
+              aria-current={activeTab === 'friends' ? 'page' : undefined}
+              onClick={() => setActiveTab('friends')}
+              className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
+                activeTab === 'friends' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
+              }`}
+            >
+              <Users className="w-5.5 h-5.5 stroke-[2]" />
+              <span className="text-[11px] font-bold">Amigos</span>
+            </button>
+
+            <button
+              aria-current={activeTab === 'reports' ? 'page' : undefined}
+              onClick={() => setActiveTab('reports')}
+              className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
+                activeTab === 'reports' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
+              }`}
+            >
+              <FileText className="w-5.5 h-5.5 stroke-[2]" />
+              <span className="text-[11px] font-bold">Relatórios</span>
+            </button>
+          </nav>{' '}
           <div className="flex items-center gap-3">
             <button onClick={exportData} className="text-xs">
               Exportar
             </button>
-            <span className="max-w-24 truncate text-[11px] bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-full border border-border flex items-center gap-1 font-medium">
+            <span className="account-name max-w-24 truncate text-[11px] bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-full border border-border flex items-center gap-1 font-medium">
               <UserIcon className="w-3 h-3 text-accent" />
               {isGuest ? 'Convidado' : session?.user.email?.split('@')[0]}
             </span>
@@ -1558,7 +1619,7 @@ export default function App() {
                             </div>
                             <div className="w-full bg-zinc-900 rounded-full h-1">
                               <div
-                                className="bg-indigo-500 h-1 rounded-full"
+                                className="bg-accent h-1 rounded-full"
                                 style={{ width: `${percentage}%` }}
                               ></div>
                             </div>
@@ -3464,61 +3525,6 @@ export default function App() {
         </main>
 
         {/* BOTTOM NAVIGATION BAR (FIXA PARA MOBILE) */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-3xl lg:max-w-6xl bottom-nav-blur h-20 px-4 flex items-center justify-around z-40">
-          <button
-            aria-current={activeTab === 'home' ? 'page' : undefined}
-            onClick={() => setActiveTab('home')}
-            className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
-              activeTab === 'home' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
-            }`}
-          >
-            <Home className="w-5.5 h-5.5 stroke-[2]" />
-            <span className="text-[11px] font-bold">Início</span>
-          </button>
-
-          <button
-            aria-current={activeTab === 'cards' ? 'page' : undefined}
-            onClick={() => setActiveTab('cards')}
-            className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
-              activeTab === 'cards' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
-            }`}
-          >
-            <CardIcon className="w-5.5 h-5.5 stroke-[2]" />
-            <span className="text-[11px] font-bold">Cartões</span>
-          </button>
-
-          {/* Botão de Adição Rápida centralizado */}
-          <button
-            aria-current={activeTab === 'purchases' ? 'page' : undefined}
-            onClick={() => setActiveTab('purchases')}
-            className={`flex flex-col items-center justify-center w-12 h-12 rounded-full bg-gradient-to-tr from-accent to-indigo-700 text-white shadow-lg shadow-accent/20 hover:scale-105 transition-all -translate-y-2 border border-white/10`}
-            title="Lançar Nova Compra"
-          >
-            <Plus className="w-6 h-6 stroke-[2.5]" />
-          </button>
-
-          <button
-            aria-current={activeTab === 'friends' ? 'page' : undefined}
-            onClick={() => setActiveTab('friends')}
-            className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
-              activeTab === 'friends' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
-            }`}
-          >
-            <Users className="w-5.5 h-5.5 stroke-[2]" />
-            <span className="text-[11px] font-bold">Amigos</span>
-          </button>
-
-          <button
-            aria-current={activeTab === 'reports' ? 'page' : undefined}
-            onClick={() => setActiveTab('reports')}
-            className={`flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all ${
-              activeTab === 'reports' ? 'text-accent' : 'text-textMuted hover:text-slate-200'
-            }`}
-          >
-            <FileText className="w-5.5 h-5.5 stroke-[2]" />
-            <span className="text-[11px] font-bold">Relatórios</span>
-          </button>
-        </nav>
       </div>
     </div>
   )
