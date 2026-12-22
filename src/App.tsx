@@ -1,3 +1,4 @@
+import { Access, Password } from './Access'
 import { FirstInvoice } from './FirstInvoice'
 import { PersonSummary } from './PersonSummary'
 import { Forecast } from './Forecast'
@@ -67,6 +68,8 @@ export default function App() {
   const [session, setSession] = useState<{ user: { id: string; email: string } } | null>(null)
   const [challenge, setChallenge] = useState('')
   const [verified, setVerified] = useState(false)
+  const [repeat, setRepeat] = useState('')
+  const [forgot, setForgot] = useState(false)
   const [recover, setRecover] = useState(location.hash.includes('type=recovery'))
   const [authEmail, setAuthEmail] = useState('')
   const [authPassword, setAuthPassword] = useState('')
@@ -1181,169 +1184,146 @@ export default function App() {
     )
   if (recover && session && !loadingData && !failed)
     return (
-      <form
-        className="p-8"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const { error } = await supabase!.auth.updateUser({ password: authPassword })
-          setAuthPassword('')
-          if (error) setErrorMessage('Não foi possível atualizar.')
-          else setRecover(false)
-        }}
+      <Access
+        title="Crie uma nova senha"
+        hint="Use pelo menos 10 caracteres e escolha uma senha diferente da anterior."
       >
-        <label>
-          Nova senha{' '}
-          <input
-            className="bg-card p-2"
-            required
-            minLength={10}
-            type="password"
-            autoComplete="new-password"
-            value={authPassword}
-            onChange={(e) => setAuthPassword(e.target.value)}
-          />
-        </label>
-        <button>Salvar nova senha</button>
-        {errorMessage}
-      </form>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (authPassword.length < 10) return setErrorMessage('Use pelo menos 10 caracteres.')
+            if (authPassword !== repeat) return setErrorMessage('As senhas não coincidem.')
+            setAuthLoading(true)
+            setErrorMessage('')
+            try {
+              const { error } = await supabase!.auth.updateUser({ password: authPassword })
+              if (error)
+                return setErrorMessage('Não foi possível salvar. Confira a senha ou solicite outro link.')
+              setAuthPassword('')
+              setRepeat('')
+              setRecover(false)
+              triggerNotification('Senha atualizada.')
+            } finally {
+              setAuthLoading(false)
+            }
+          }}
+        >
+          <Password fresh label="Nova senha" value={authPassword} change={setAuthPassword} />
+          <Password fresh label="Confirme a nova senha" value={repeat} change={setRepeat} />
+          {errorMessage && <p role="alert">{errorMessage}</p>}
+          <button type="submit" className="primary" disabled={authLoading}>
+            {authLoading ? 'Salvando…' : 'Salvar nova senha'}
+          </button>
+        </form>
+        <button className="secondary" disabled={authLoading} onClick={handleLogout}>
+          Voltar ao login
+        </button>
+      </Access>
     )
-  // 1. TELA DE AUTENTICAÇÃO
   if (!session && !isGuest) {
+    const login = authMode === 'login'
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        {/* Container principal simulando app mobile no desktop */}
-        <div className="w-full max-w-md bg-card border border-border rounded-3xl p-8 shadow-premium relative overflow-hidden">
-          {/* Luz de fundo decorativa */}
-          <div className="absolute -top-40 -right-40 w-80 height-80 bg-accent opacity-20 rounded-full blur-3xl"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 height-80 bg-accent opacity-10 rounded-full blur-3xl"></div>
-
-          <div className="flex flex-col items-center mb-8 relative z-10">
-            <div className="w-16 h-16 bg-gradient-to-tr from-accent to-amber-200 rounded-2xl flex items-center justify-center shadow-lg shadow-black/30 mb-4">
-              <CardIcon className="w-9 h-9 text-white stroke-[2]" />
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white font-sans">
-              Fatura<span className="text-accent">X</span>
-            </h1>
-            <p className="text-textMuted text-sm mt-1">Gestão inteligente de cartões e rateios</p>
-          </div>
-
-          {errorMessage && (
-            <div className="mb-4 p-3 bg-danger/10 border border-danger/30 rounded-xl flex items-center gap-2 text-danger text-xs animate-slide-up">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {successMessage && (
-            <div className="mb-4 p-3 bg-success/10 border border-success/30 rounded-xl flex items-center gap-2 text-success text-xs animate-slide-up">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          {isSupabaseConfigured ? (
-            <form onSubmit={handleAuth} className="space-y-4 relative z-10">
-              <div>
-                <label htmlFor="Email" className="block text-xs text-textMuted font-medium mb-1.5 ml-1">
-                  E-mail
-                </label>
-                <input
-                  id="Email"
-                  type="email"
-                  autoComplete="email"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="exemplo@faturax.com"
-                  className="w-full bg-background border border-border focus:border-accent/50 rounded-xl px-4 py-3 text-sm text-white focus:outline-none transition-all"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="Senha" className="block text-xs text-textMuted font-medium mb-1.5 ml-1">
-                  Senha
-                </label>
-                <input
-                  id="Senha"
-                  type="password"
-                  autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="Sua senha secreta"
-                  className="w-full bg-background border border-border focus:border-accent/50 rounded-xl px-4 py-3 text-sm text-white focus:outline-none transition-all"
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full bg-accent hover:bg-accent-hover text-white font-semibold py-3.5 rounded-xl transition-all shadow-md shadow-accent/20 flex items-center justify-center"
-              >
-                {authLoading ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                ) : authMode === 'login' ? (
-                  'Entrar na minha conta'
-                ) : (
-                  'Criar conta grátis'
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!authEmail) return setErrorMessage('Informe o e-mail.')
+      <Access
+        title={
+          !isSupabaseConfigured
+            ? 'Demonstração'
+            : forgot
+              ? 'Recuperar senha'
+              : login
+                ? 'Entrar'
+                : 'Criar conta'
+        }
+        hint={forgot ? 'Enviaremos um link para o e-mail da sua conta.' : undefined}
+      >
+        {isSupabaseConfigured && (
+          <>
+            <form
+              onSubmit={async (e) => {
+                if (!forgot) return handleAuth(e)
+                e.preventDefault()
+                setAuthLoading(true)
+                setErrorMessage('')
+                setSuccessMessage('')
+                try {
                   const { error } = await supabase!.auth.resetPasswordForEmail(authEmail, {
                     redirectTo: location.origin,
                   })
-                  if (error) setErrorMessage('Não foi possível enviar.')
-                  else setSuccessMessage('Confira o e-mail de recuperação.')
-                }}
-              >
-                Esqueci a senha
-              </button>
-              <div className="text-center pt-2">
+                  if (error) setErrorMessage('Não foi possível enviar. Tente novamente em alguns minutos.')
+                  else setSuccessMessage('Confira o e-mail de recuperação, inclusive a pasta de spam.')
+                } finally {
+                  setAuthLoading(false)
+                }
+              }}
+            >
+              <label>
+                E-mail
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="voce@exemplo.com"
+                />
+              </label>
+              {!forgot && (
+                <Password label="Senha" fresh={!login} value={authPassword} change={setAuthPassword} />
+              )}
+              {login && !forgot && (
                 <button
                   type="button"
-                  onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-                  className="text-xs text-accent hover:underline"
+                  className="forgot"
+                  disabled={authLoading}
+                  onClick={() => {
+                    setForgot(true)
+                    setAuthPassword('')
+                    setErrorMessage('')
+                    setSuccessMessage('')
+                  }}
                 >
-                  {authMode === 'login' ? 'Não tem conta? Cadastre-se' : 'Já possui conta? Faça Login'}
+                  Esqueci a senha
                 </button>
-              </div>
+              )}
+              {errorMessage && <p role="alert">{errorMessage}</p>}
+              {successMessage && <p role="status">{successMessage}</p>}
+              <button type="submit" className="primary" disabled={authLoading}>
+                {authLoading ? 'Aguarde…' : forgot ? 'Enviar link' : login ? 'Entrar' : 'Criar conta'}
+              </button>
             </form>
-          ) : (
-            <div className="mb-6 p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-2xl text-center">
-              <p className="text-yellow-400 text-xs leading-relaxed">
-                Supabase não configurado localmente. Adicione as variáveis <strong>VITE_SUPABASE_URL</strong>{' '}
-                e <strong>VITE_SUPABASE_ANON_KEY</strong> para habilitar banco de dados na nuvem.
-              </p>
-            </div>
-          )}
-
-          <div className="relative my-6 text-center">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border"></div>
-            </div>
-            <span className="relative bg-card px-3 text-[11px] text-textMuted uppercase tracking-wider">
-              ou
-            </span>
-          </div>
-
+            <button
+              className="secondary"
+              disabled={authLoading}
+              onClick={() => {
+                setAuthMode(forgot || !login ? 'login' : 'register')
+                setForgot(false)
+                setAuthPassword('')
+                setErrorMessage('')
+                setSuccessMessage('')
+              }}
+            >
+              {forgot
+                ? 'Voltar ao login'
+                : login
+                  ? 'Não tem conta? Cadastre-se'
+                  : 'Já possui conta? Faça Login'}
+            </button>
+          </>
+        )}
+        {!forgot && login && (
           <button
+            className="demo"
+            disabled={authLoading}
             onClick={() => {
+              setAuthPassword('')
               setIsGuest(true)
             }}
-            className="w-full bg-zinc-800 hover:bg-zinc-700 text-white font-medium py-3 rounded-xl transition-all flex items-center justify-center gap-2 text-sm border border-border"
           >
-            <Smartphone className="w-4 h-4 text-textMuted" />
             Entrar em Modo Offline (Demonstração)
           </button>
-        </div>
-      </div>
+        )}
+      </Access>
     )
   }
-
   if (loadingData)
     return (
       <p role="status" className="p-8">

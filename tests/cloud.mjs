@@ -74,8 +74,20 @@ try {
   await p.goto('https://app.invalid/')
   await p.evaluate(() => (localStorage.fx_cards_guest = '[]'))
   await p.locator('[type=email]').fill(user.email)
+  async function capture(name) {
+    for (const width of [320, 390, 1440]) {
+      await p.setViewportSize({ width, height: 860 })
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
+      if (process.env.FX_SHOTS && width !== 320) {
+        await p.waitForTimeout(450)
+        await p.screenshot({ path: process.env.FX_SHOTS + '/' + name + width + '.png' })
+      }
+    }
+  }
   await p.getByText('Esqueci a senha').click()
+  await p.getByText('Enviar link').click()
   await p.getByText(/Confira o e-mail de recuperação/).waitFor()
+  await p.getByText('Voltar ao login').click()
   await p.getByText(/Cadastre-se/).click()
   await p.locator('[type=password]').fill('Local-apenas!123')
   await p.locator('form [type=submit]').click()
@@ -102,6 +114,25 @@ try {
   await p.getByTitle('Sair').click()
   await p.locator('[type=password]').waitFor()
   assert.equal(await p.locator('[type=password]').inputValue(), '')
+  await capture('Login')
+  const jwt = Buffer.from(
+    JSON.stringify({ aal: 'aal1', sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 }),
+  ).toString('base64url')
+  await p.goto(
+    'https://app.invalid/?test=reset#access_token=e30.' +
+      jwt +
+      '.bW9jaw&refresh_token=local&expires_in=3600&token_type=bearer&type=recovery',
+  )
+  await p.getByText('Crie uma nova senha').waitFor()
+  await capture('Recuperacao')
+  const passwords = p.locator('input[type=password]')
+  await passwords.first().fill('teste-simulado1')
+  await passwords.last().fill('teste-simulado2')
+  await p.getByText('Salvar nova senha').click()
+  await p.getByText('As senhas não coincidem.').waitFor()
+  await passwords.last().fill('teste-simulado1')
+  await p.getByText('Salvar nova senha').click()
+  await p.getByText('Sua primeira fatura').waitFor()
   console.log('Sessão e falhas da API simuladas com sucesso')
 } finally {
   await browser.close()
