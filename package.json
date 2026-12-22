@@ -8,13 +8,14 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
-    "test:e2e": "node tests/app.mjs && node tests/cloud.mjs"
+    "test:e2e": "node tests/app.mjs && node tests/cloud.mjs && node tests/workspace.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.4",
     "html2canvas": "^1.4.1",
     "lucide-react": "^0.395.0",
     "papaparse": "^5.7.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

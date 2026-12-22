@@ -131,7 +131,7 @@ try {
   await tab('Relatórios')
   assert.ok((await p.locator('main').innerText()).includes('Streaming'))
   await p.getByTitle('Lançar Nova Compra').click()
-  await click('Importar CSV')
+  await click('Importar CSV, PDF ou OFX')
   await p.locator('input[type=file]').setInputFiles({
     name: 'erro.csv',
     mimeType: 'text/csv',

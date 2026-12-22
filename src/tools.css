@@ -1,0 +1,253 @@
+.toolbox {
+  margin: auto;
+  width: min(94vw, 500px);
+  max-height: 82dvh;
+  border-radius: 22px;
+  background: #18181b;
+  color: #fafafa;
+  border: 1px solid #38383b;
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+.toolbox::backdrop {
+  background: #000a;
+  backdrop-filter: blur(6px);
+}
+.toolbox[open] {
+  animation: slideUp 0.2s ease-out;
+}
+.toolbox h2 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.toolbox p {
+  font-size: 14px;
+  border-bottom: 1px solid #8884;
+  padding: 13px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tooltabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 16px;
+  border-bottom: 1px solid #8884;
+  font-size: 14px;
+}
+.tooltabs [aria-pressed='true'] {
+  color: #e6c892;
+  border-bottom: 2px solid;
+}
+.toolbox :is(input, select),
+.billcheck input {
+  display: block;
+  min-width: 0;
+  background: #27272a;
+  padding: 10px;
+  border-radius: 12px;
+  margin-block: 8px;
+  width: 100%;
+  color: inherit;
+}
+.tool-action {
+  width: 100%;
+  background: #e6c892;
+  color: #181514;
+  border-radius: 12px;
+  font-weight: 600;
+  margin: 10px 0;
+}
+.billcheck {
+  margin-block: 12px;
+  padding: 12px 16px;
+  border: 1px solid #8885;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.billcheck summary {
+  cursor: pointer;
+  min-height: 32px;
+  line-height: 32px;
+}
+.billcheck p {
+  margin: 10px 0;
+}
+.fx-shell header button[aria-label] {
+  min-width: 28px;
+  display: grid;
+  place-content: center;
+}
+@media (max-width: 540px) {
+  .fx-shell header > div:last-child {
+    gap: 5px;
+  }
+  .fx-shell header .account-name {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1170px) {
+  .fx-shell header .account-name {
+    display: none;
+  }
+}
+html.day {
+  color-scheme: light;
+  background: #f7f6f2;
+}
+.day body,
+.day .bg-background,
+.day .access,
+.day .fx-shell header,
+.day .fx-shell nav,
+.day .carbon-entry,
+.day .toolbox {
+  background: #f7f6f2;
+  color: #242323;
+  color-scheme: light;
+}
+.day
+  :is(
+    .bg-card,
+    .bg-zinc-800,
+    .bg-zinc-900,
+    .bg-neutral-950,
+    .fxmodes,
+    .toolbox,
+    .fx-shell main form:not(.carbon-entry)
+  ) {
+  background: #fff;
+  color: #282622;
+}
+.day
+  :is(
+    .text-white,
+    .text-slate-100,
+    .text-slate-200,
+    .text-zinc-200,
+    .text-zinc-300,
+    .text-slate-300,
+    .fxplan b,
+    .carbon-entry b,
+    .access label,
+    .wordmark,
+    .access h1
+  ) {
+  color: #242321;
+}
+.day
+  :is(
+    .text-textMuted,
+    .text-zinc-400,
+    .carbon-entry p,
+    .carbon-entry label,
+    .fxdash small,
+    .access p,
+    .access .demo,
+    .first-invoice p,
+    .first-invoice button small,
+    .secret button
+  ) {
+  color: #595856;
+}
+.day
+  :is(
+    .text-accent,
+    .fxstats > div:last-child,
+    .carbon-entry summary,
+    .tooltabs [aria-pressed='true'],
+    .access button,
+    .wordmark span,
+    .first-invoice small,
+    .first-invoice button:last-child
+  ) {
+  color: #795218;
+}
+.day :is(.wordmark svg, .brand svg) {
+  fill: #926728;
+}
+.day :is(.border-border, .carbon-entry, .fxrow, .fxplan, .access .demo) {
+  border-color: #dcd9d3;
+}
+.day .fx-shell main :is(input:not([type='checkbox']), select),
+.day .toolbox :is(input, select),
+.day .access input,
+.day .carbon-entry button:not([type='submit']) {
+  background: #eae8e3;
+  color: #222;
+  border-color: #d0cdc7;
+  color-scheme: light;
+}
+.day .carbon-entry .fxdate input:not(:focus) {
+  color: transparent;
+}
+.day .fxdate > span {
+  color: #222;
+}
+.day .carbon-entry button[aria-pressed='true'] {
+  background: #f6e3bb;
+  color: #523608;
+}
+.day .access .primary,
+.day .fx-shell nav button[title],
+.day button.bg-accent {
+  color: #201b14;
+}
+.day .fxmetal,
+.day .fx-shell [role='status'] {
+  color: #fff;
+}
+.day .text-success,
+.day .access [role='status'] {
+  color: #136043;
+}
+.day .text-danger,
+.day .access [role='alert'] {
+  color: #aa2833;
+}
+.day input::placeholder {
+  color: #636261;
+}
+.day .fx-shell main form:not(.carbon-entry) label {
+  color: #494845;
+}
+.day .fx-shell .fxmetal span {
+  color: white;
+}
+.day .fx-shell [role='status']:not(.fixed) {
+  background: none;
+  color: #242321;
+  box-shadow: none;
+}
+.day :is(.text-yellow-300, .text-amber-500, .text-yellow-500) {
+  color: #68440e;
+}
+.tooltabs {
+  flex-wrap: wrap;
+}
+.billcheck {
+  overflow-wrap: anywhere;
+}
+.day .fx-shell .bg-gradient-to-tr.text-white,
+.day .fx-shell .bg-gradient-to-tr .text-white {
+  color: white;
+}
+.day .fx-shell .bg-gradient-to-br.from-zinc-900 {
+  background: white;
+}
+.day .text-emerald-400 {
+  color: #086548;
+}
+.day
+  .fx-shell
+  main
+  :is(
+    [class*='bg-card/'],
+    [class*='bg-zinc-800/'],
+    [class*='bg-zinc-950/'],
+    [class*='bg-background/'],
+    .bg-zinc-900.h-1\.5
+  ) {
+  background: #eeece7;
+  border-color: #dcd9d3;
+}

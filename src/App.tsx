@@ -1,3 +1,4 @@
+import { Tools, Charge, MatchBill } from './Tools'
 import { Access, Password } from './Access'
 import { FirstInvoice } from './FirstInvoice'
 import { PersonSummary } from './PersonSummary'
@@ -172,7 +173,12 @@ export default function App() {
   const [custom, setCustom] = useState<string | null>(null)
   const defaults = ['Alimentação', 'Lazer', 'Tecnologia', 'Serviços', 'Supermercado', 'Transporte', 'Geral']
   const categories = Array.from(
-    new Set([...defaults, ...purchases.map((p) => p.category), purchaseCategory]),
+    new Set([
+      ...defaults,
+      ...(ledger.categories || []).map((c) => c.name),
+      ...purchases.map((p) => p.category),
+      purchaseCategory,
+    ]),
   ).filter(Boolean)
   const cleanCategory = custom?.trim().replace(/\s+/g, ' ') || ''
   function confirmCategory() {
@@ -290,7 +296,10 @@ export default function App() {
         snapshot.current = raw
         setLedger(next)
       } else {
-        const { error } = await supabase!.rpc('fx_write', { op, payload })
+        const { error } = await supabase!.rpc(
+          ['categories', 'restore', 'edit'].includes(op) ? 'fx_manage' : 'fx_write',
+          { op, payload },
+        )
         if (error) throw error
         await loadAllData()
       }
@@ -301,6 +310,90 @@ export default function App() {
     } finally {
       setBusy(false)
     }
+  }
+  const [editing, setEditing] = useState<Purchase | null>(null)
+  const manage = (next: Ledger, op: string, info: Record<string, unknown>, done: () => void) => {
+    const event = {
+      action: op,
+      created_at: new Date().toISOString(),
+      before_data: info.previous,
+      after_data: op === 'edit' ? info.data : { from: info.from, to: info.to },
+    }
+    return mutate(
+      { ...next, history: [...(next.history || []), event] },
+      op,
+      { ...info, id: crypto.randomUUID() },
+      () => {
+        if (op === 'categories' && info.from === purchaseCategory) {
+          setPurchaseCategory(String(info.to))
+          setCustom(null)
+        }
+        done()
+      },
+    )
+  }
+  function cancelEdit() {
+    setEditing(null)
+    setPurchaseAmount('')
+    setPurchaseDesc('')
+    setPurchaseInstallments('1')
+    setPurchaseIsRecurrent(false)
+    setPurchaseDate(today)
+    setSelectedFriendsForDivision([])
+    setMode('igual')
+    setPurchaseCategory('Geral')
+    setFirstMonth('')
+    setTrackPast(false)
+    setInvoice(today.slice(0, 7))
+    setPerItem(false)
+
+    setInputs({})
+    setCustom(null)
+  }
+  useEffect(() => {
+    if (editing && activeTab !== 'purchases') cancelEdit()
+  }, [activeTab, editing])
+  function editPurchase(id: string) {
+    const p = purchases.find((x) => x.id === id)!
+    const items = ledger.installments
+      .filter((i) => i.purchase_id === id)
+      .sort((a, b) => a.installment_number - b.installment_number)
+    const parts = ledger.installment_friends.filter((f) => items.some((i) => i.id === f.installment_id))
+    if (
+      !items.length ||
+      p.ended_on ||
+      items.some((i) => i.status === 'paid') ||
+      parts.some((f) => paid(f) > 0 || receipts.some((r) => r.share_id === f.id))
+    )
+      return triggerNotification('Compra encerrada ou com pagamentos protegidos.', 'error')
+    if ((purchaseAmount || purchaseDesc) && !confirm('Substituir o rascunho?')) return
+    setEditing(p)
+    setPurchaseCard(p.card_id)
+    setPurchaseAmount(String(p.total_amount))
+    setPurchaseDesc(p.description)
+    setPurchaseCategory(p.category)
+    setPurchaseDate(p.purchase_date)
+    setPerItem(false)
+    setBatch(false)
+    setCustom(null)
+    setPurchaseIsRecurrent(isPurchaseRecurrent(p))
+    setPurchaseInstallments(String(items.length))
+    setFirstMonth(items[0].due_date.slice(0, 7))
+    setInvoice(
+      items.find((i) => !i.historical)?.due_date.slice(0, 7) ??
+        monthlyDate(items[items.length - 1].due_date, 1, 1).slice(0, 7),
+    )
+    setTrackPast(!items.some((i) => i.historical))
+    const amounts: Record<string, number> = {}
+    for (const f of parts)
+      if (!isPurchaseRecurrent(p) || f.installment_id === items[0].id)
+        amounts[f.friend_id] = (amounts[f.friend_id] || 0) + Math.round(f.amount * 100)
+    const owner = Math.round(p.total_amount * 100) - Object.values(amounts).reduce((a, b) => a + b, 0)
+    if (owner > 0) amounts.user = owner
+    setSelectedFriendsForDivision(Object.keys(amounts))
+    setMode(Object.keys(amounts).length > 1 ? 'valor' : 'igual')
+    setInputs(Object.fromEntries(Object.entries(amounts).map(([id, v]) => [id, String(v / 100)])))
+    window.scrollTo(0, 0)
   }
   const exportData = () => {
     if (!confirm('Baixar dados financeiros em JSON sem criptografia? Guarde o arquivo em local seguro.'))
@@ -612,7 +705,7 @@ export default function App() {
       }
       const body = JSON.stringify({ purchase, items })
       if (request.current.body !== body) request.current = { body, id: crypto.randomUUID() }
-      const id = request.current.id
+      const id = editing?.id ?? request.current.id
       const inst = items.map((row, i) => ({
         id: crypto.randomUUID(),
         purchase_id: id,
@@ -630,33 +723,48 @@ export default function App() {
           status: 'pending' as const,
         })),
       )
-      await mutate(
-        {
-          ...ledger,
-          purchases: [{ ...purchase, id, user_id: 'guest' }, ...purchases],
-          installments: [...ledger.installments, ...inst],
-          installment_friends: [...ledger.installment_friends, ...shares],
-        },
-        'purchase',
-        { ...purchase, id, items },
-        () => {
-          request.current.body = ''
-          setMode('igual')
-          setInputs({})
-          resetCycle()
-          setPerItem(false)
-          if (!batch) setPurchaseDate(dayKey())
-          setPurchaseDesc('')
-          setPurchaseAmount('')
-          setPurchaseInstallments('1')
-          setSelectedFriendsForDivision([])
-          setCustom(null)
-          setPurchaseCategory('Geral')
-          setPurchaseIsRecurrent(false)
-          if (!batch) setActiveTab('home')
-          else document.getElementById('fxAmount')?.focus()
-        },
-      )
+      const replaced = new Set(ledger.installments.filter((i) => i.purchase_id === id).map((i) => i.id))
+      const next = {
+        ...ledger,
+        purchases: [{ ...purchase, id, user_id: 'guest' }, ...purchases.filter((p) => p.id !== id)],
+        installments: [...ledger.installments.filter((i) => !replaced.has(i.id)), ...inst],
+        installment_friends: [
+          ...ledger.installment_friends.filter((f) => !replaced.has(f.installment_id)),
+          ...shares,
+        ],
+      }
+      const done = () => {
+        setEditing(null)
+        request.current.body = ''
+        setMode('igual')
+        setInputs({})
+        resetCycle()
+        setPerItem(false)
+        if (!batch) setPurchaseDate(dayKey())
+        setPurchaseDesc('')
+        setPurchaseAmount('')
+        setPurchaseInstallments('1')
+        setSelectedFriendsForDivision([])
+        setCustom(null)
+        setPurchaseCategory('Geral')
+        setPurchaseIsRecurrent(false)
+        if (!batch) setActiveTab('home')
+        else document.getElementById('fxAmount')?.focus()
+      }
+      const data = { ...purchase, id, items }
+      if (editing) {
+        if (
+          !purchases.includes(editing) ||
+          ledger.installments.some((i) => replaced.has(i.id) && i.status === 'paid') ||
+          ledger.installment_friends.some(
+            (f) =>
+              replaced.has(f.installment_id) && (paid(f) > 0 || receipts.some((r) => r.share_id === f.id)),
+          )
+        )
+          return triggerNotification('A compra mudou. Cancele a edição e abra novamente.', 'error')
+        if (!confirm('Substituir a compra e recalcular todas as parcelas e cotas conforme a prévia?')) return
+        await manage(next, 'edit', { previous: editing, data }, done)
+      } else await mutate(next, 'purchase', data, done)
     } catch {
       triggerNotification('Confira os dados e a data da compra.', 'error')
     }
@@ -1436,6 +1544,7 @@ export default function App() {
             </button>
           </nav>{' '}
           <div className="flex items-center gap-3">
+            <Tools ledger={ledger} guest={isGuest} defaults={defaults} manage={manage} />{' '}
             <button onClick={exportData} className="text-xs">
               Exportar
             </button>
@@ -1703,7 +1812,9 @@ export default function App() {
                             return (
                               <div key={stat.name} className="space-y-1">
                                 <div className="flex justify-between text-xs">
-                                  <span className="text-slate-300 font-medium">{stat.name}</span>
+                                  <span className="text-slate-300 font-medium">
+                                    {ledger.categories?.find((c) => c.name === stat.name)?.icon} {stat.name}
+                                  </span>
                                   <span className="text-white font-bold">
                                     R$ {stat.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                   </span>
@@ -1711,7 +1822,11 @@ export default function App() {
                                 <div className="w-full bg-zinc-900 rounded-full h-1">
                                   <div
                                     className="bg-accent h-1 rounded-full"
-                                    style={{ width: `${percentage}%` }}
+                                    style={{
+                                      backgroundColor: ledger.categories?.find((c) => c.name === stat.name)
+                                        ?.color,
+                                      width: `${percentage}%`,
+                                    }}
                                   ></div>
                                 </div>
                               </div>
@@ -1830,7 +1945,7 @@ export default function App() {
                           <div className="absolute top-6 right-6 font-extrabold text-sm tracking-wide opacity-90 uppercase">
                             {card.name}
                           </div>
-                          <div className="absolute top-18 right-6 rotate-90 text-white/40">
+                          <div className="absolute top-16 right-6 rotate-90 text-white/40">
                             <span className="text-xs">)))</span>
                           </div>
                           <div className="absolute bottom-16 left-6">
@@ -1862,7 +1977,7 @@ export default function App() {
                         </div>
 
                         {/* Resumo da Fatura */}
-                        <div className="bg-card border border-border p-4.5 rounded-2xl">
+                        <div className="bg-card border border-border p-4 rounded-2xl">
                           <div className="flex justify-between items-center">
                             <div>
                               <span className="text-[11px] text-textMuted uppercase font-medium">
@@ -1912,7 +2027,7 @@ export default function App() {
                         </div>
 
                         {/* SEÇÃO 1: RESUMO DE GASTOS POR PESSOA */}
-                        <div className="bg-card border border-border p-4.5 rounded-2xl space-y-4">
+                        <div className="bg-card border border-border p-4 rounded-2xl space-y-4">
                           <div className="flex justify-between items-center pb-2 border-b border-border/60">
                             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                               Gastos por Pessoa
@@ -2246,7 +2361,7 @@ export default function App() {
                                 </div>
 
                                 {/* Ícone Contactless ou decorativo */}
-                                <div className="absolute top-18 right-6 rotate-90 text-white/40">
+                                <div className="absolute top-16 right-6 rotate-90 text-white/40">
                                   <span className="text-xs">)))</span>
                                 </div>
 
@@ -2626,6 +2741,9 @@ export default function App() {
                             onClick={(e) => e.stopPropagation()}
                           >
                             {!person.isOwner && (
+                              <Charge ledger={ledger} id={person.id} month={today.slice(0, 7)} />
+                            )}{' '}
+                            {!person.isOwner && (
                               <PersonSummary
                                 id={person.id}
                                 items={installments}
@@ -2805,23 +2923,34 @@ export default function App() {
             {activeTab === 'purchases' && (
               <div className="space-y-6 animate-slide-up responsive purchase-grid">
                 <div>
-                  <h2 className="text-2xl font-bold text-white tracking-tight">Nova Compra</h2>
+                  <h2 className="text-2xl font-bold text-white tracking-tight">
+                    {editing ? 'Editar compra' : 'Nova Compra'}
+                  </h2>
+                  {editing && (
+                    <button className="text-accent" onClick={cancelEdit}>
+                      Cancelar edição
+                    </button>
+                  )}
                   <p className="text-textMuted text-xs">Escolha a fatura e confira quem paga cada parcela.</p>
-                  <Import
-                    purchases={purchases}
-                    select={(r) => {
-                      resetCycle()
-                      setPerItem(false)
-                      setInputs({})
-                      setPurchaseDesc(r.description)
-                      setPurchaseDate(r.date)
-                      setPurchaseAmount(String(r.amount / 100))
-                      setSelectedFriendsForDivision([])
-                      setMode('igual')
-                      setPurchaseIsRecurrent(false)
-                      setPurchaseInstallments('1')
-                    }}
-                  />
+                  {!editing && (
+                    <Import
+                      purchases={purchases}
+                      select={(r) => {
+                        resetCycle()
+                        setPerItem(false)
+                        setInputs({})
+                        setPurchaseDesc(r.description)
+                        setCustom(null)
+                        setPurchaseCategory('Geral')
+                        setPurchaseDate(r.date)
+                        setPurchaseAmount(String(r.amount / 100))
+                        setSelectedFriendsForDivision([])
+                        setMode('igual')
+                        setPurchaseIsRecurrent(false)
+                        setPurchaseInstallments('1')
+                      }}
+                    />
+                  )}
                 </div>
 
                 {cards.length === 0 ? (
@@ -3220,7 +3349,7 @@ export default function App() {
                       Continuar lançando nesta fatura
                     </label>
                     <button type="submit" disabled={typeof preview === 'string' || busy}>
-                      {batch ? 'Salvar e lançar outra' : 'Salvar compra'}
+                      {editing ? 'Salvar alterações' : batch ? 'Salvar e lançar outra' : 'Salvar compra'}
                     </button>
                   </form>
                 )}
@@ -3294,6 +3423,13 @@ export default function App() {
                                     : `${p.installments_count}x de R$ ${(p.total_amount / p.installments_count).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                                 </span>
                               </div>
+                              <button
+                                title="Editar compra"
+                                disabled={!!editing}
+                                onClick={() => editPurchase(p.id)}
+                              >
+                                <Edit size={16} />
+                              </button>
                               {p.isRecurrent && hasFutureInstallments(p.id) && (
                                 <button
                                   onClick={() => handleDeactivateRecurrence(p.id)}
@@ -3333,7 +3469,7 @@ export default function App() {
                 <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-border p-5 rounded-2xl space-y-4">
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider">Fechamento do Mês</h3>
 
-                  <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="grid grid-cols-1 min-[390px]:grid-cols-3 gap-2 text-center">
                     <div className="bg-card/80 border border-border/80 p-3 rounded-xl">
                       <span className="text-[11px] text-textMuted uppercase block">Fatura Total</span>
                       <span className="text-xs font-bold text-white block mt-1">
@@ -3367,7 +3503,7 @@ export default function App() {
                 </div>
 
                 {/* RATEIO CONSOLIDADO POR PESSOA */}
-                <div className="bg-card border border-border p-4.5 rounded-2xl space-y-3">
+                <div className="bg-card border border-border p-4 rounded-2xl space-y-3">
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider">
                     Rateio Consolidado (Você e Amigos)
                   </h3>
@@ -3385,7 +3521,7 @@ export default function App() {
                               <span
                                 className={`font-semibold ${share.isOwner ? 'text-emerald-400' : 'text-slate-200'}`}
                               >
-                                {share.name} {share.isOwner && '(Você)'}
+                                {share.name}
                               </span>
                               <span className="text-white font-bold">
                                 R$ {share.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
@@ -3606,12 +3742,15 @@ export default function App() {
             )}
 
             {activeTab === 'reports' && (
-              <Forecast
-                ledger={{ ...ledger, installments, installment_friends: installmentFriends }}
-                card={selectedReportCardId}
-                month={selectedMonth}
-                year={selectedYear}
-              />
+              <>
+                <MatchBill key={period + selectedReportCardId} sum={totalFaturasMese} />
+                <Forecast
+                  ledger={{ ...ledger, installments, installment_friends: installmentFriends }}
+                  card={selectedReportCardId}
+                  month={selectedMonth}
+                  year={selectedYear}
+                />
+              </>
             )}
             {activeTab === 'reports' && (
               <details className="mt-5">

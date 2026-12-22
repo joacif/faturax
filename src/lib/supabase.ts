@@ -76,6 +76,8 @@ export interface Receipt {
   created_at: string
 }
 export interface Ledger {
+  categories?: { name: string; color: string; icon: string }[]
+  history?: { action: string; created_at: string; before_data?: unknown; after_data?: unknown }[]
   cards: CreditCard[]
   friends: Friend[]
   purchases: Purchase[]
@@ -85,7 +87,7 @@ export interface Ledger {
 }
 export async function loadLedger(): Promise<Ledger> {
   const entries = await Promise.all(
-    ['cards', 'friends', 'purchases', 'installments', 'installment_friends', 'receipts'].map(
+    ['cards', 'friends', 'purchases', 'installments', 'installment_friends', 'receipts', 'fx_history'].map(
       async (table) => {
         const rows: unknown[] = []
         for (;;) {
@@ -102,5 +104,11 @@ export async function loadLedger(): Promise<Ledger> {
       },
     ),
   )
-  return Object.fromEntries(entries)
+  const { data, error } = await supabase!.from('fx_settings').select('categories').limit(1)
+  if (error) throw error
+  const result = Object.fromEntries(entries)
+  result.categories = data?.[0]?.categories ?? []
+  result.history = result.fx_history
+  delete result.fx_history
+  return result
 }
