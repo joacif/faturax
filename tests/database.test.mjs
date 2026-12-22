@@ -75,12 +75,52 @@ test('migração, isolamento, atomicidade, repetição e reversão', async (t) =
   await assert.rejects(write('receipt', { ...r, id: uid(), share_id: past.share }))
   const removable = { ...p, id: uid() }
   await write('purchase', removable)
+  const manage = (op, data) =>
+    db.query('select fx_manage($1,$2::jsonb)', [op, JSON.stringify({ id: uid(), ...data })])
+  const previous = (await one("select to_jsonb(t) as obj from purchases t where id='" + removable.id + "'"))
+    .obj
+  await manage('edit', { previous, data: { ...removable, description: 'Alterada' } })
+  await assert.rejects(manage('edit', { previous, data: removable }))
+  await manage('categories', {
+    previous: [],
+    from: 'Geral',
+    to: 'Viagem',
+    data: [{ name: 'Viagem', icon: '★', color: '#cc9944' }],
+  })
+  assert.equal((await one('select count(*)::int n from fx_history')).n, 2)
   await write('remove', { id: removable.id })
   assert.equal((await one('select count(*)::int n from purchases')).n, 2)
   await as(b)
   for (const name of ['friends', 'cards', 'purchases', 'installments', 'installment_friends', 'receipts'])
     assert.equal((await one('select count(*)::int n from ' + name)).n, 0)
   await assert.rejects(write('purchase', { ...p, id: uid() }), (e) => e.code === '23503')
+  assert.equal((await one('select count(*)::int n from fx_history')).n, 0)
+  const newCard = uid(),
+    newFriend = uid(),
+    newPurchase = uid(),
+    newInst = uid()
+  const restored = {
+    cards: [{ id: newCard, name: 'Banco', limit: 900, due_day: 10, closing_day: 3, color: 'black' }],
+    friends: [{ id: newFriend, name: 'Lia' }],
+    purchases: [{ ...p, id: newPurchase, card_id: newCard }],
+    installments: [
+      {
+        id: newInst,
+        purchase_id: newPurchase,
+        installment_number: 1,
+        amount: 30,
+        due_date: item.due_date,
+        status: 'pending',
+      },
+    ],
+    installment_friends: [
+      { id: uid(), installment_id: newInst, friend_id: newFriend, amount: 10, status: 'pending' },
+    ],
+    receipts: [],
+  }
+  await manage('restore', { data: restored })
+  await assert.rejects(manage('restore', { data: restored }))
+  assert.equal((await one('select count(*)::int n from purchases')).n, 1)
   await db.exec('reset role;set role anon')
   await assert.rejects(db.query('select * from cards'), (e) => e.code === '42501')
 })
