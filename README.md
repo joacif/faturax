@@ -36,14 +36,14 @@ Se o link abrir em `localhost`, confira a configuração de URLs do Supabase des
 | --- | --- |
 | Início | Filtrar cartão, mês e ano. Consultar fatura, parte pessoal, recebido, saldo a receber, categorias, limite estimado e vencimentos. O ícone de olho oculta valores no painel. |
 | Cartões | Cadastrar, editar, consultar compras e registrar pagamento da fatura. A edição do ciclo não recalcula parcelas já gravadas. |
-| Nova compra | Importar CSV, informar categoria e descrição, definir rateio, corrigir a primeira fatura, buscar no histórico, encerrar recorrência ou remover compra elegível. |
+| Nova compra | Importar CSV, PDF ou OFX, editar compras pelo lápis do histórico, informar categoria e descrição, definir rateio, corrigir a primeira fatura, buscar no histórico, encerrar recorrência ou remover compra elegível. |
 | Amigos | Consultar pendências acumuladas até o mês atual, valores recebidos e saldos futuros por pessoa. Iniciar compra com responsável preenchido e gerar resumo por cartão. |
 | Relatórios | Conferir cotas, registrar recebimentos, consultar lançamentos e projetar 12 meses a partir do filtro, incluindo mensalidades em aberto. Em contas elegíveis, configurar o autenticador. |
-| Cabeçalho | Exportar dados em JSON e sair da sessão local. |
+| Cabeçalho | A lupa abre busca global, categorias, histórico e backup. Sol e lua alternam o tema salvo neste navegador. Também é possível exportar JSON e sair. |
 
 ## Compras e rateios
 
-- **Categorias personalizadas** · Abra **Categoria → Criar categoria**, digite até 40 caracteres e confirme em **Usar categoria**. Salve a compra para reutilizar o nome nos próximos lançamentos. A lista reúne as opções padrão e as categorias das compras existentes. Se remover a última compra de uma categoria personalizada, ela deixará de aparecer na próxima sessão.
+- **Categorias personalizadas** · Abra **Categoria → Criar categoria**, digite até 40 caracteres e confirme em **Usar categoria**. Salve a compra para reutilizar o nome nos próximos lançamentos. A lista reúne as opções padrão e as categorias das compras existentes. Para guardar uma categoria independentemente das compras, use **Lupa → Categorias**. Ali você pode escolher cor e ícone, renomear categorias personalizadas ou excluí-las e mover suas compras para Geral.
 - **À vista** gera uma cobrança. **Parcelada** distribui o total em 2 a 24 parcelas. Marque **Digitei o valor de uma parcela fixa** somente se todas forem iguais. Nessa opção o total é o valor digitado multiplicado pela quantidade. Inclua no total os juros já cobrados pela loja.
 - **Assinatura** recebe o valor mensal e projeta 60 cobranças desde a primeira. Encerrar preserva o mês corrente, parcelas pagas e registros com recebimentos. O servidor usa o calendário de São Paulo. Depois das 60 ocorrências, confira o extrato antes de registrar outra série.
 - **Quem paga?** Sem seleção, o titular assume tudo. Selecionar apenas Luiza atribui tudo a ela. Selecionar Luiza e Gabriel divide entre os dois. Para incluir o titular, selecione também **Eu**.
@@ -59,12 +59,19 @@ Exemplo com fechamento dia 10 e vencimento dia 18. Uma compra de R$ 1.200 em 05/
 
 Por padrão, meses anteriores à referência ficam no histórico sem gerar cobrança ou pagamento presumido. A referência para arquivamento nunca avança além do mês atual. Use **Incluir anteriores como pendentes** se os saldos antigos ainda precisarem de baixa. Revise a opção por compra. **Continuar lançando nesta fatura** mantém o formulário aberto para o próximo registro.
 
+## Conferência e cobrança
+
+- Em **Nova compra**, procure a compra no histórico e toque no lápis. Confira o novo calendário e as cotas antes de confirmar. Compras encerradas, pagas ou com histórico de recebimentos ficam protegidas. **Lupa → Histórico** mostra edições de compras, mudanças de categoria, restaurações e recebimentos ou estornos.
+- Em **Relatórios → Conferir total com o banco**, filtre o cartão e mês e informe o valor do extrato. A diferença compara os totais. Revise os lançamentos individualmente se houver divergência.
+- Em **Amigos**, abra uma pessoa e toque em **Cobrar pelo WhatsApp**. Confira o saldo em aberto até o mês atual, incluindo pagamentos parciais, e inclua o Pix se quiser. Ao abrir o WhatsApp, o texto é compartilhado com o serviço. Escolha o contato e confirme o envio lá.
+
 ## Arquivos e privacidade
 
 | Formato | Como funciona |
 | --- | --- |
 | CSV | Em **Importar CSV**, selecione arquivo UTF-8 com até 1.000.000 bytes e 500 registros. Escolha uma linha por vez. O aviso de possível duplicata compara data, descrição e valor. Confira o cartão e salve. |
-| JSON | **Exportar** baixa os dados financeiros legíveis, inclusive pessoas e recebimentos. Guarde em local protegido. A interface não restaura esse JSON. |
+| PDF e OFX | Leitura local de até 10 MB e 500 lançamentos. OFX considera débitos. PDF aceita até 60 páginas com texto em linhas como `05/06 Mercado 120,00`. Selecione o ano para datas incompletas. Imagens, arquivos protegidos e outros layouts podem não funcionar. Revise a prévia e o total, pois linhas podem ficar de fora. |
+| JSON | **Exportar** baixa os dados financeiros legíveis, inclusive pessoas e recebimentos. Guarde em local protegido. Para restaurar até 10 MB, abra **Lupa → Backup**. Na demonstração, a confirmação substitui os dados locais. Na nuvem, use uma conta vazia, sem categorias configuradas. Os identificadores são recriados e o histórico de edições anterior fica no arquivo. |
 | ICS | Em **Início**, exporte até 12 datas futuras distintas, incluindo hoje, com lembrete de um dia. O arquivo omite nomes e valores. |
 | PNG | Em **Amigos**, abra a pessoa e escolha compartilhar no cartão. Revise os dados antes de confirmar. O navegador usa o compartilhamento nativo quando disponível ou oferece download. |
 
@@ -129,12 +136,13 @@ O preview serve a pasta `dist`. O Playwright usa o Chromium local quando dispon�
 | --- | --- |
 | [Finanças](tests/finance.test.mjs) | Centavos, rateios, fechamento, fevereiro, virada de ano e compras antigas |
 | [Banco](tests/database.test.mjs) | PGlite em memória, migrações, isolamento, MFA, atomicidade, repetição, estorno e exclusões |
+| [Ferramentas](tests/workspace.mjs) | Tema, busca, categorias, cobrança sem envio, comparação, importação, edição, histórico e restauração |
 | [Interface](tests/app.mjs) | Chromium, layout em sete larguras de 320 a 1440 px, categorias personalizadas, primeiros passos, filtros, lançamentos, arquivos, pagamentos, persistência, proteção de vínculos e verificações axe nos estados visitados |
 | [Sessão](tests/cloud.mjs) | API simulada, cadastro, pedido de recuperação, rejeição de senhas divergentes, redefinição, login, logout, falhas e repetição de gravação |
 
 ## Banco e implantação
 
-**Esta versão requer uma migração coordenada com a publicação do cliente.** O cliente anterior escreve diretamente nas tabelas. A nova versão depende de public.fx_write e da tabela receipts. Evite deixar os dois clientes gravando durante a transição.
+**Esta versão requer uma migração coordenada com a publicação do cliente.** Aplique também a migração workspace antes do cliente. Ela cria fx_settings, fx_history e a função fx_manage para edições, categorias e restaurações. Evite deixar os dois clientes gravando durante a transição.
 
 1. Confirme a organização correta e o projeto vinculado ao repositório. Compare a estrutura real com schema.sql, incluindo as políticas, privilégios e gatilhos. Faça backup e ensaie a restauração em uma cópia isolada. Exporte separadamente dados locais de cada aparelho.
 2. Em uma base Supabase vazia, use schema.sql uma única vez como base e aplique o SQL versionado em supabase/migrations. Em bases existentes concilie a estrutura antes de aplicar a migração. Não reaplique o esquema inicial. Mantenha fx_private fora dos esquemas expostos pela Data API.
@@ -148,7 +156,7 @@ O preview serve a pasta `dist`. O Playwright usa o Chromium local quando dispon�
 - Para o esquema legado, rode a [conferência prévia](supabase/checks/before_ledger.sql) e investigue contagens diferentes de zero. Compare o histórico do ambiente com os arquivos locais antes de executar SQL. Projetos já atualizados não devem repetir migrações.
 - A migração `ledger_integrity` adiciona titularidade, histórico e controle transacional. A migração `fix_purchase_removal` corrige a referência à tabela na exclusão de compras.
 - `cards` e `friends` representam cartões e pessoas. `purchases` contém compras, `installments` guarda parcelas, `installment_friends` registra cotas e `receipts` mantém eventos de recebimento e estorno.
-- As seis tabelas usam segurança por linha. O cliente autenticado chama `public.fx_write` para operações financeiras. A implementação em `fx_private` verifica titularidade e segundo fator quando habilitado. Mantenha as permissões das migrações.
+- As oito tabelas usam segurança por linha. O cliente autenticado chama `public.fx_write` para operações financeiras. A implementação em `fx_private` verifica titularidade e segundo fator quando habilitado. Mantenha as permissões das migrações.
 - Configure a URL do site e a lista de redirecionamentos do Supabase Auth para as origens utilizadas. O fluxo **Esqueci a senha** retorna à origem atual. Para ativar a verificação em duas etapas, abra **Relatórios**, escaneie o QR com seu autenticador e confirme o código de seis dígitos. Preserve o acesso ao autenticador.
 
 ### Publicação e validação
