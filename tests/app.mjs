@@ -35,6 +35,35 @@ try {
     )
     errors.push(...rules)
   }
+  async function scan() {
+    for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
+      await p.setViewportSize({ width, height: 844 })
+      const problems = await p.evaluate(() => {
+        const issues = []
+        if (document.documentElement.scrollWidth > innerWidth) issues.push('página')
+        for (const el of document.querySelectorAll(
+          'main input,main select,main button,main summary,main label,main h2,main h3',
+        )) {
+          const box = el.getBoundingClientRect()
+          if (!box.width || el.classList.contains('sr-only')) continue
+          if (
+            box.left < -1 ||
+            box.right > innerWidth + 1 ||
+            (!el.matches('input,select') && el.scrollWidth > el.clientWidth + 3)
+          )
+            issues.push(el.tagName + ' ' + el.textContent.trim().slice(0, 25))
+        }
+        for (const el of document.querySelectorAll('.fxdate input')) {
+          const a = el.getBoundingClientRect(),
+            b = el.nextElementSibling.getBoundingClientRect()
+          if (a.width && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) > 1) issues.push('data')
+        }
+        return issues
+      })
+      assert.deepEqual(problems, [], String(width) + 'px ' + problems.join(','))
+    }
+    await p.setViewportSize({ width: 390, height: 844 })
+  }
   await click('Entrar em Modo Offline (Demonstração)')
   await p.locator('fieldset:enabled').waitFor()
   for (const width of [320, 390, 768, 1440]) {
@@ -43,6 +72,7 @@ try {
     assert(width < 1024 ? nav.y + nav.height === 900 : nav.y < 100)
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
   }
+  await scan()
   await audit()
   await p.setViewportSize({ width: 390, height: 844 })
   await p.getByLabel('Ocultar valores').click()
@@ -50,18 +80,22 @@ try {
   await p.getByLabel('Mostrar valores').click()
   await tab('Cartões')
   await click('Novo Cartão')
+  await scan()
   await audit()
   await click('Cancelar')
   await click('XP Infinite')
+  await scan()
   await click('Marcar Fatura como Paga')
   assert.equal((await read()).installment_friends.at(-1).status, 'pending')
   assert.equal(await p.getByText('Marcar Fatura como Paga').count(), 0)
   await tab('Relatórios')
   await click('Parcial')
+  await scan()
   assert.equal((await read()).receipts.length, 1)
   await audit()
   await tab('Amigos')
   await click('Carlos')
+  await scan()
   await p.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }))
   const png = p.waitForEvent('download', { timeout: 12000 })
   await p.getByTitle('Compartilhar fatura').first().click()
@@ -119,18 +153,32 @@ try {
   await f.getByLabel('Digitei o valor de uma parcela fixa').check()
   await f.locator('.fxpeople').getByText('Carlos', { exact: true }).click()
   assert.equal(await f.getByRole('combobox', { name: 'Nesta fatura' }).inputValue(), '5')
+  await click('Categoria · Geral')
+  await click('+ Criar categoria')
+  await f.getByLabel('Nome da categoria').fill('  Saúde   familiar  ')
+  await click('Usar categoria')
+  await click('Conferir com o banco')
+  await scan()
+  const first = f.locator('input[type=month]').last()
+  assert(
+    (await f.getByText('Usar cálculo automático').boundingBox()).y >=
+      (await first.boundingBox()).y + (await first.boundingBox()).height + 6,
+  )
   await f.getByLabel('Continuar lançando nesta fatura').check()
   for (const width of [320, 390, 1440]) {
     await p.setViewportSize({ width, height: 900 })
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
     if (process.env.FX_PREVIEW && width === 390) {
       await p.setViewportSize({ width, height: 1800 })
+      await p.evaluate(() => window.scrollTo(0, 0))
+      await p.waitForTimeout(400)
       await f.screenshot({ path: process.env.FX_PREVIEW })
     }
   }
   await f.locator('[type=submit]').click()
   await f.getByText('Valor total (R$)').waitFor()
   const after = await read()
+  assert.equal(after.purchases[0].category, 'Saúde familiar')
   const inserted = after.installments.slice(-10)
   assert.equal(inserted.filter((i) => i.historical).length, 4)
   assert.equal(inserted[4].due_date, '2026-06-10')
@@ -140,6 +188,7 @@ try {
   await p.reload()
   await click('Entrar em Modo Offline (Demonstração)')
   await p.getByTitle('Lançar Nova Compra').click()
+  assert.equal(await f.getByRole('option', { name: 'Saúde familiar', includeHidden: true }).count(), 1)
   await click('Histórico sem cobrança')
   assert.ok((await p.locator('main').innerText()).includes('4/10 · 10/05/2026'))
   await p.getByTitle('Desativar Recorrência').first().click()

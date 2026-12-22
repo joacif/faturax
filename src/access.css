@@ -214,3 +214,116 @@
     padding-top: max(38px, 8svh);
   }
 }
+.access.reset-view {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 32px 7%;
+  background: radial-gradient(ellipse at top, #201e1a 0%, #101011 54%);
+}
+.reset-view .engraving {
+  display: none;
+}
+.reset-view .wordmark {
+  justify-content: center;
+  margin-bottom: 36px;
+  font-size: 20px;
+}
+.reset-view .wordmark svg {
+  width: 28px;
+}
+.reset-view h1,
+.reset-view h1 + p {
+  text-align: center;
+}
+.reset-view h1 {
+  font-size: clamp(26px, 6vw, 32px);
+}
+.lock-seal {
+  margin: 0 auto 20px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #edce98;
+  background: linear-gradient(140deg, #41392d, #171615);
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #897553;
+}
+.lock-seal:before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px dashed #e6c89269;
+}
+.access .primary {
+  position: relative;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access:not(.reset-view) .titanium {
+    animation: card-in 0.95s cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .access .wordmark {
+    animation: mark-in 0.68s ease-out;
+  }
+  .access .primary:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 28%, #fff6, transparent 72%);
+    transform: translateX(-110%);
+    animation: shine 1s 0.4s ease-out;
+  }
+  .access form > label,
+  .access form > .secret,
+  .access form > div {
+    animation: field-in 0.46s 0.08s backwards;
+  }
+  .access form > div:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+  .lock-seal svg {
+    animation: lock-in 0.7s cubic-bezier(0.25, 1.5, 0.4, 1);
+  }
+  .lock-seal:before {
+    animation: ring-in 1.2s ease-out;
+  }
+  @keyframes ring-in {
+    from {
+      transform: rotate(-100deg) scale(0.7);
+      opacity: 0;
+    }
+  }
+  @keyframes lock-in {
+    from {
+      transform: translateY(-6px) scale(0.65);
+      opacity: 0;
+    }
+  }
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(35px) rotate(-4deg);
+    }
+  }
+  @keyframes mark-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+  }
+  @keyframes field-in {
+    from {
+      opacity: 0;
+      transform: translateY(9px);
+    }
+  }
+  @keyframes shine {
+    to {
+      transform: translateX(110%);
+    }
+  }
+}

@@ -169,7 +169,20 @@ export default function App() {
     { label: 'Amber Orange', value: 'from-amber-500 to-orange-600' },
   ]
 
-  const CATEGORIES = ['Alimentação', 'Lazer', 'Tecnologia', 'Serviços', 'Supermercado', 'Transporte', 'Geral']
+  const [custom, setCustom] = useState<string | null>(null)
+  const defaults = ['Alimentação', 'Lazer', 'Tecnologia', 'Serviços', 'Supermercado', 'Transporte', 'Geral']
+  const categories = Array.from(
+    new Set([...defaults, ...purchases.map((p) => p.category), purchaseCategory]),
+  ).filter(Boolean)
+  const cleanCategory = custom?.trim().replace(/\s+/g, ' ') || ''
+  function confirmCategory() {
+    if (!cleanCategory) return
+    setPurchaseCategory(
+      categories.find((c) => c.localeCompare(cleanCategory, 'pt-BR', { sensitivity: 'accent' }) === 0) ??
+        cleanCategory,
+    )
+    setCustom(null)
+  }
 
   // Notificação temporária
   const triggerNotification = (text: string, type: 'success' | 'error' = 'success') => {
@@ -574,6 +587,7 @@ export default function App() {
   const handleAddPurchase = async (e: React.FormEvent) => {
     e.preventDefault()
     const card = cards.find((c) => c.id === purchaseCard)
+    if (custom !== null) return triggerNotification('Confirme ou cancele a nova categoria.', 'error')
     if (!card || typeof preview === 'string')
       return triggerNotification('Confira os campos da compra.', 'error')
     if (selectedFriendsForDivision.some((id) => id !== 'user' && !friends.some((f) => f.id === id)))
@@ -636,6 +650,7 @@ export default function App() {
           setPurchaseAmount('')
           setPurchaseInstallments('1')
           setSelectedFriendsForDivision([])
+          setCustom(null)
           setPurchaseCategory('Geral')
           setPurchaseIsRecurrent(false)
           if (!batch) setActiveTab('home')
@@ -1185,6 +1200,7 @@ export default function App() {
   if (recover && session && !loadingData && !failed)
     return (
       <Access
+        recovery
         title="Crie uma nova senha"
         hint="Use pelo menos 10 caracteres e escolha uma senha diferente da anterior."
       >
@@ -1224,6 +1240,7 @@ export default function App() {
     const login = authMode === 'login'
     return (
       <Access
+        recovery={forgot}
         title={
           !isSupabaseConfigured
             ? 'Demonstração'
@@ -2587,7 +2604,7 @@ export default function App() {
                               </span>
                             ) : (
                               <span className="text-[11px] font-semibold text-success bg-success/10 px-2.5 py-1 rounded-full uppercase">
-                                Tá Pago
+                                Sem pendências
                               </span>
                             )}
                             {!person.isOwner && (
@@ -2631,6 +2648,7 @@ export default function App() {
                                   setStartMode('single')
                                   setPurchaseIsRecurrent(false)
                                   setPurchaseInstallments('1')
+                                  setCustom(null)
                                   setPurchaseCategory('Geral')
                                   setSelectedFriendsForDivision([person.id])
                                   setMode('igual')
@@ -3025,12 +3043,52 @@ export default function App() {
                       <select
                         aria-label="Categoria"
                         value={purchaseCategory}
-                        onChange={(e) => setPurchaseCategory(e.target.value)}
+                        onChange={(e) => {
+                          setPurchaseCategory(e.target.value)
+                          setCustom(null)
+                        }}
                       >
-                        {CATEGORIES.map((cat) => (
+                        {categories.map((cat) => (
                           <option key={cat}>{cat}</option>
                         ))}
                       </select>
+                      {custom === null ? (
+                        <button className="new-category" type="button" onClick={() => setCustom('')}>
+                          + Criar categoria
+                        </button>
+                      ) : (
+                        <>
+                          <label>
+                            Nome da categoria
+                            <input
+                              autoFocus
+                              maxLength={40}
+                              placeholder="Ex. Saúde"
+                              value={custom}
+                              onChange={(e) => setCustom(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  confirmCategory()
+                                }
+                              }}
+                            />
+                          </label>
+                          <div className="fxpair">
+                            <button type="button" onClick={() => setCustom(null)}>
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              className="new-category"
+                              disabled={!cleanCategory}
+                              onClick={confirmCategory}
+                            >
+                              Usar categoria
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </details>
                     {selectedFriendsForDivision.length > 1 && (
                       <div className="space-y-3">
@@ -3261,12 +3319,12 @@ export default function App() {
               </div>
             )}
 
-            {/* ================= ABA: RELATÓRIOS ("TÁ PAGO") ================= */}
+            {/* ================= ABA: RELATÓRIOS ================= */}
             {activeTab === 'reports' && (
               <div className="space-y-6 animate-slide-up responsive">
                 <div className="flex justify-between items-center">
                   <div>
-                    <h2 className="text-2xl font-bold text-white tracking-tight">Relatório "Tá Pago"</h2>
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Relatório da fatura</h2>
                     <p className="text-textMuted text-xs">Pagamentos e reembolsos por cartão</p>
                   </div>
                 </div>

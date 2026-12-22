@@ -29,6 +29,7 @@ No celular, a navegação fica no rodapé. A partir de 1024 px, fica no cabeçal
 
 ## Compras e rateios
 
+- **Categorias personalizadas** · Abra **Categoria → Criar categoria**, digite até 40 caracteres e confirme em **Usar categoria**. Salve a compra para reutilizar o nome nos próximos lançamentos. A lista reúne as opções padrão e as categorias das compras existentes. Se remover a última compra de uma categoria personalizada, ela deixará de aparecer na próxima sessão.
 - **À vista** gera uma cobrança. **Parcelada** distribui o total em 2 a 24 parcelas. Marque **Digitei o valor de uma parcela fixa** somente se todas forem iguais. Nessa opção o total é o valor digitado multiplicado pela quantidade. Inclua no total os juros já cobrados pela loja.
 - **Assinatura** recebe o valor mensal e projeta 60 cobranças desde a primeira. Encerrar preserva o mês corrente, parcelas pagas e registros com recebimentos. O servidor usa o calendário de São Paulo. Depois das 60 ocorrências, confira o extrato antes de registrar outra série.
 - **Quem paga?** Sem seleção, o titular assume tudo. Selecionar apenas Luiza atribui tudo a ela. Selecionar Luiza e Gabriel divide entre os dois. Para incluir o titular, selecione também **Eu**.

@@ -1,10 +1,20 @@
 import { useState, type ReactNode } from 'react'
-import { Eye, EyeOff, Nfc } from 'lucide-react'
+import { Eye, EyeOff, Nfc, LockKeyhole } from 'lucide-react'
 import './access.css'
 
-export function Access({ children, title, hint }: { children: ReactNode; title: string; hint?: string }) {
+export function Access({
+  recovery = false,
+  children,
+  title,
+  hint,
+}: {
+  recovery?: boolean
+  children: ReactNode
+  title: string
+  hint?: string
+}) {
   return (
-    <main className="access">
+    <main className={recovery ? 'access reset-view' : 'access'}>
       <div className="engraving" aria-hidden="true">
         <div className="titanium">
           <div>
@@ -29,6 +39,11 @@ export function Access({ children, title, hint }: { children: ReactNode; title: 
           </b>
         </div>
         <div key={title} className="animate-slide-up">
+          {recovery && (
+            <div className="lock-seal" aria-hidden="true">
+              <LockKeyhole size={32} strokeWidth={1.5} />
+            </div>
+          )}
           <h1>{title}</h1>
           {hint && <p>{hint}</p>}
           {children}
