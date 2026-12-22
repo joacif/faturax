@@ -16,6 +16,20 @@ Os lançamentos são manuais ou preenchidos a partir de CSV. O aplicativo não a
 
 No celular, a navegação fica no rodapé. A partir de 1024 px, fica no cabeçalho. O tema Carbono usa a fonte Inter local e respeita a preferência de movimento reduzido.
 
+### FaturaX no celular
+
+| Acesso | Nova compra | Redefinição de senha |
+| --- | --- | --- |
+| <img src="docs/login.png" alt="Login com opção de demonstração" width="230"> | <img src="docs/compra.png" alt="Data, participantes, criação de categoria e conferência da primeira cobrança" width="230"> | <img src="docs/nova-senha.png" alt="Formulário de nova senha e confirmação" width="230"> |
+
+As capturas usam dados de demonstração. Para criar um atalho no iPhone, abra o site no Safari e use **Compartilhar → Adicionar à Tela de Início**. No Android, procure **Adicionar à tela inicial** no menu do navegador.
+
+### Recuperar o acesso
+
+Abra **Esqueci a senha**, informe o e-mail da conta e toque em **Enviar link**. Abra o e-mail mais recente e digite a nova senha nos dois campos. Use pelo menos 10 caracteres. O ícone de olho permite conferir cada campo antes de salvar.
+
+Se o link abrir em `localhost`, confira a configuração de URLs do Supabase descrita em [Banco e implantação](#banco-e-implantação) e solicite outro link. Não compartilhe o endereço de recuperação.
+
 ## Onde encontrar cada função
 
 | Área | Recursos |
@@ -115,8 +129,8 @@ O preview serve a pasta `dist`. O Playwright usa o Chromium local quando dispon�
 | --- | --- |
 | [Finanças](tests/finance.test.mjs) | Centavos, rateios, fechamento, fevereiro, virada de ano e compras antigas |
 | [Banco](tests/database.test.mjs) | PGlite em memória, migrações, isolamento, MFA, atomicidade, repetição, estorno e exclusões |
-| [Interface](tests/app.mjs) | Chromium, primeiros passos, filtros, lançamentos, arquivos, pagamentos, persistência, proteção de vínculos e verificações axe nos estados visitados |
-| [Sessão](tests/cloud.mjs) | API simulada, cadastro, pedido de recuperação, login, logout, falhas e repetição de gravação |
+| [Interface](tests/app.mjs) | Chromium, layout em sete larguras de 320 a 1440 px, categorias personalizadas, primeiros passos, filtros, lançamentos, arquivos, pagamentos, persistência, proteção de vínculos e verificações axe nos estados visitados |
+| [Sessão](tests/cloud.mjs) | API simulada, cadastro, pedido de recuperação, rejeição de senhas divergentes, redefinição, login, logout, falhas e repetição de gravação |
 
 ## Banco e implantação
 
