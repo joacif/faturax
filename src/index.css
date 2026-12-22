@@ -295,23 +295,96 @@ fieldset {
     }
   }
 }
+
 .carbon-entry .fxdate {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 48px;
+  gap: 5px;
+  min-width: 0;
+}
+.carbon-entry .fxdate input,
+.fxdate > span {
+  grid-area: 2/1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 48px;
+  margin: 0 !important;
+}
+.carbon-entry .fxdate input {
+  appearance: none;
+  -webkit-appearance: none;
   display: block;
+  line-height: normal;
+}
+.fxdate input::-webkit-date-and-time-value {
+  text-align: left;
+  line-height: 48px;
+}
+.fxdate > span {
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  color: white;
+  font-size: 15px;
+  padding-inline: 10px;
+  z-index: 1;
 }
 .carbon-entry .fxdate input:not(:focus) {
   color: transparent;
 }
-.fxdate > span {
-  position: absolute;
-  left: 9px;
-  bottom: 12px;
-  color: white;
-  font-size: 14px;
-  pointer-events: none;
-}
 .fxdate input:focus + span {
-  display: none;
+  visibility: hidden;
+}
+.carbon-entry details[open] > :not(summary) {
+  display: block;
+  margin-top: 10px;
+}
+.carbon-entry details[open] > .fxdate,
+.carbon-entry details[open] > .fxpair {
+  display: grid;
+}
+.carbon-entry .fxpair {
+  align-items: end;
+}
+.carbon-entry .fxpair label {
+  min-width: 0;
+}
+.carbon-entry select {
+  height: 48px;
+  text-overflow: ellipsis;
+}
+.carbon-entry .new-category {
+  color: #ebcd99;
+}
+.fx-shell main input:not([type='checkbox']),
+.fx-shell main select {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+}
+.fx-shell main .flex > div {
+  min-width: 0;
+}
+.fx-shell main .flex > svg {
+  flex-shrink: 0;
+}
+.fx-shell main input[type='file'] {
+  width: 100%;
+}
+@media (max-width: 360px) {
+  .carbon-entry {
+    padding: 12px;
+  }
+  .carbon-entry .fxpair {
+    grid-template-columns: 1fr;
+  }
+  .fx-shell main .flex.justify-between {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
 }
 .carbon-entry summary {
   min-height: 38px;
@@ -517,7 +590,7 @@ button.bg-accent,
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 72px;
     gap: 4px;
   }
-  .fx-shell main select[aria-label] {
+  .fx-shell main fieldset > div > select[aria-label] {
     padding-inline: 3px;
     font-size: 13px !important;
   }
